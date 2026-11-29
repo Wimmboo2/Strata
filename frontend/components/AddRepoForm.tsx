@@ -51,14 +51,13 @@ export function AddRepoForm({ userId, projectId }: { userId: string; projectId?:
   }
 
   return (
-    <form onSubmit={onSubmit} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <form className="repo-add" onSubmit={onSubmit}>
       <label className="card-meta" htmlFor={projectId ? "link-repo-url" : "add-repo-url"} style={{ marginTop: 0 }}>
         {projectId ? "Link a repo" : "Add one repo"}
       </label>
       <input
         id={projectId ? "link-repo-url" : "add-repo-url"}
-        className="input"
-        style={{ maxWidth: 360 }}
+        className="input repo-url"
         placeholder="https://github.com/owner/repo"
         value={value}
         onChange={(e) => setValue(e.target.value)}

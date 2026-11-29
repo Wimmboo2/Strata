@@ -131,8 +131,8 @@ export function DashboardClient({
           <div className="card"><div className="card-kicker">Paused</div><div className="stat-number"><CountUp value={counts.paused} /></div></div>
         </div>
       ) : null}
-      <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Whose projects">
+      <div className="toolbar tight">
+        <div className="pill-tabs" role="tablist" aria-label="Whose projects">
           {([
             ["mine", "Mine"],
             ["all", "Everyone"]
@@ -150,31 +150,22 @@ export function DashboardClient({
           ))}
         </div>
       </div>
-      <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Filter by status">
+      <div className="toolbar">
+        <div className="pill-tabs" role="tablist" aria-label="Filter by status">
           {TABS.map((t) => (
             <button
               key={t.label}
+              type="button"
               role="tab"
               aria-selected={status === t.value}
               onClick={() => setStatus(t.value)}
-              style={{
-                border: "none",
-                cursor: "pointer",
-                borderRadius: 999,
-                padding: "8px 16px",
-                fontFamily: "var(--font-body)",
-                fontSize: 14,
-                fontWeight: 600,
-                background: status === t.value ? "var(--accent-600)" : "transparent",
-                color: status === t.value ? "#fff8ef" : "var(--color-text)"
-              }}
+              className="status-tab"
             >
               {t.label}
             </button>
           ))}
         </div>
-        <input className="input" style={{ maxWidth: 220 }} placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
+        <input className="input toolbar-search" placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
       {authed && initialUserId ? (

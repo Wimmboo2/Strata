@@ -105,7 +105,6 @@ export default function LoginPage() {
             {error ? <p className="form-error">{error}</p> : null}
             <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Logging in" : "Login"}</button>
             <p className="card-meta">No account yet? <a href="/register">Register</a></p>
-            <p className="card-meta">Password reset is not available yet.</p>
           </form>
         ) : (
           <form onSubmit={onSetupSubmit}>

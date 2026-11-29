@@ -51,14 +51,7 @@ Sync runs on the backend, not in the browser, and only for public repos on your 
 
 A row marked **unverified** was saved without Sync or a GitHub webhook, so Strata has not checked it against GitHub.
 
-## Not built yet
-
-- Sign in with GitHub
-- Password reset
-- Changing the account email
-- Deleting an account
-
-You can change your display name, GitHub profile link, and password on the settings page.
+Settings can change the display name, GitHub profile link, and password, or delete the account. Deleting an account removes that profile and the projects on it.
 
 ## Layout
 

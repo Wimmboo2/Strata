@@ -16,8 +16,8 @@ export default function PrivacyPage() {
       <p>When you add a repo, Strata stores the project name, description, status, and labels you set. Sync copies public commits, pull requests, and issues from GitHub so the project page can load without asking GitHub every time.</p>
       <h2>Who can see it</h2>
       <p>Logged-out visitors cannot read projects. There is no public project list. A signed-in member can open Everyone on the dashboard and see projects other people track, including the owner's display name or GitHub username.</p>
-      <h2>Not available yet</h2>
-      <p>GitHub sign-in, email changes, and deleting an account are not available. Sign out from the nav when you are done on a shared computer.</p>
+      <h2>Deleting an account</h2>
+      <p>Settings can delete the signed-in account. That removes the profile and the projects on it, including labels, linked repos, and synced activity. Sign out from the nav when you are done on a shared computer.</p>
     </div>
   );
 }

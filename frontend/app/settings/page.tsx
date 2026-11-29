@@ -19,6 +19,9 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordNotice, setPasswordNotice] = useState<string | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -107,6 +110,38 @@ export default function SettingsPage() {
     }
   }
 
+  async function onDeleteAccount() {
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("You are no longer signed in");
+      let response: Response;
+      try {
+        response = await fetch("/api/backend/account/delete", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token }
+        });
+      } catch {
+        throw new Error("The account service is still waking up. Try again in a moment.");
+      }
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        throw new Error("The account service is still waking up. Try again in a moment.");
+      }
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error === "unauthorized" ? "You are no longer signed in" : "Could not delete the account");
+      }
+      await supabase.auth.signOut();
+      window.location.assign("/");
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete the account");
+      setDeleting(false);
+    }
+  }
+
   if (!ready) {
     return (
       <div>
@@ -140,9 +175,8 @@ export default function SettingsPage() {
       <div className="card" style={{ maxWidth: 520, marginBottom: 18 }}>
         <form onSubmit={onSaveProfile}>
           <div className="field">
-            <label htmlFor="s-email">Email</label>
-            <input id="s-email" className="input" value={email} readOnly aria-describedby="s-email-note" />
-            <span id="s-email-note" className="card-meta" style={{ marginTop: 0 }}>Changing email is not available yet.</span>
+            <div className="card-kicker">Email</div>
+            <p className="card-body" style={{ margin: 0 }}>{email}</p>
           </div>
           <div className="field">
             <label htmlFor="s-name">Display name</label>
@@ -179,9 +213,19 @@ export default function SettingsPage() {
         </form>
       </div>
       <div className="card" style={{ maxWidth: 520 }}>
-        <h2 style={{ fontSize: 25 }}>Not available yet</h2>
-        <p className="card-body">GitHub sign-in is not available. Accounts use email and a password.</p>
-        <p className="card-body">Deleting an account is not available.</p>
+        <h2 style={{ fontSize: 25 }}>Delete account</h2>
+        {confirmingDelete ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            <p className="card-body" style={{ margin: 0 }}>This deletes your account, profile, and every project on it, including labels, repos, and activity. You cannot undo it.</p>
+            {deleteError ? <p className="form-error" role="alert">{deleteError}</p> : null}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="btn btn-secondary" type="button" onClick={onDeleteAccount} disabled={deleting}>{deleting ? "Deleting" : "Delete this account"}</button>
+              <button className="btn btn-ghost" type="button" onClick={() => { setConfirmingDelete(false); setDeleteError(null); }} disabled={deleting}>Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <button className="btn btn-secondary" type="button" onClick={() => { setDeleteError(null); setConfirmingDelete(true); }}>Delete account</button>
+        )}
       </div>
     </div>
   );
