@@ -20,19 +20,27 @@ export default async function ProjectsPage() {
     );
   }
 
-  const [projectsRes, reposRes, profilesRes] = await Promise.all([
+  const [projectsRes, reposRes, profilesRes, labelsRes] = await Promise.all([
     supabase.from("projects").select("*").order("updated_at", { ascending: false }),
     supabase.from("project_repos").select("id,repo_full_name,project_id,pushed_at"),
-    supabase.from("profiles").select("id, display_name, github_username")
+    supabase.from("profiles").select("id, display_name, github_username"),
+    supabase.from("labels").select("project_id, name")
   ]);
 
   const projects = (projectsRes.data ?? []) as Project[];
   const profileById = new Map(
     ((profilesRes.data ?? []) as { id: string; display_name: string | null; github_username: string | null }[]).map((profile) => [profile.id, profile])
   );
+  const labelsByProject = new Map<string, string[]>();
+  for (const row of (labelsRes.data ?? []) as { project_id: string; name: string }[]) {
+    const list = labelsByProject.get(row.project_id) ?? [];
+    list.push(row.name);
+    labelsByProject.set(row.project_id, list);
+  }
   const listed = projects.map((project) => ({
     ...project,
-    owner_label: ownerLabel(profileById.get(project.owner_id), project.owner_id === userId)
+    owner_label: ownerLabel(profileById.get(project.owner_id), project.owner_id === userId),
+    labels: (labelsByProject.get(project.id) ?? []).sort((a, b) => a.localeCompare(b))
   }));
   const ownIds = new Set(projects.filter((p) => p.owner_id === userId).map((p) => p.id));
   const myRepos = (reposRes.data ?? [])

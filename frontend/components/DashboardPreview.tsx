@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { ProjectStatus } from "../lib/types";
+import { relativeTime } from "../lib/format";
 import { CountUp } from "./CountUp";
 import { SortDropdown } from "./SortDropdown";
 import { StatusBadge } from "./StatusBadge";
@@ -10,6 +11,7 @@ type PreviewProject = {
   name: string;
   description: string;
   status: ProjectStatus;
+  labels: string[];
   created_at: string;
   updated_at: string;
 };
@@ -20,6 +22,7 @@ const PROJECTS: PreviewProject[] = [
     name: "shelf",
     description: "A reading list that stays on one page.",
     status: "building",
+    labels: ["reading"],
     created_at: "2026-03-02T10:00:00.000Z",
     updated_at: "2026-11-20T10:00:00.000Z"
   },
@@ -28,6 +31,7 @@ const PROJECTS: PreviewProject[] = [
     name: "kiln",
     description: "Notes from a ceramics class, finished last spring.",
     status: "finished",
+    labels: ["craft"],
     created_at: "2025-11-12T10:00:00.000Z",
     updated_at: "2026-04-18T10:00:00.000Z"
   },
@@ -36,6 +40,7 @@ const PROJECTS: PreviewProject[] = [
     name: "ferry",
     description: "A timetable scraper, paused while the source site changed.",
     status: "paused",
+    labels: ["side-project"],
     created_at: "2026-01-08T10:00:00.000Z",
     updated_at: "2026-08-01T10:00:00.000Z"
   }
@@ -72,7 +77,10 @@ export function DashboardPreview() {
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = PROJECTS.filter((p) => !status || p.status === status).filter((p) => !needle || p.name.toLowerCase().includes(needle));
+    const filtered = PROJECTS.filter((p) => !status || p.status === status).filter((p) => {
+      if (!needle) return true;
+      return (p.name + " " + p.description + " " + p.labels.join(" ")).toLowerCase().includes(needle);
+    });
     const sorted = [...filtered];
     sorted.sort((a, b) => {
       switch (sort) {
@@ -139,7 +147,7 @@ export function DashboardPreview() {
       {visible.length === 0 ? (
         <div className="card">
           <div className="card-title">No matching repos</div>
-          <p className="card-body">No repository name matches that search.</p>
+          <p className="card-body">No name, description, or label matches that search.</p>
         </div>
       ) : (
         <div className="preview-grid">
@@ -149,9 +157,15 @@ export function DashboardPreview() {
                 {p.name}
               </div>
               <p className="card-body">{p.description}</p>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                {p.labels.map((name) => (
+                  <span key={name} className="tag tag-neutral">{name}</span>
+                ))}
+              </div>
               <div className="card-meta" style={{ marginTop: 8 }}>Yours</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
                 <StatusBadge status={p.status} />
+                <span className="card-meta" style={{ marginTop: 0 }}>Pushed {relativeTime(p.updated_at)}</span>
               </div>
             </div>
           ))}

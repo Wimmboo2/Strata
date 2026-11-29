@@ -9,7 +9,7 @@ import { SortDropdown } from "./SortDropdown";
 import { CountUp } from "./CountUp";
 import { AddRepoForm } from "./AddRepoForm";
 
-type ListedProject = Project & { owner_label: string };
+type ListedProject = Project & { owner_label: string; labels: string[] };
 
 const TABS: { value: ProjectStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -65,7 +65,11 @@ export function DashboardClient({
     const needle = query.trim().toLowerCase();
     const filtered = scoped
       .filter((p) => !status || p.status === status)
-      .filter((p) => !needle || p.name.toLowerCase().includes(needle));
+      .filter((p) => {
+        if (!needle) return true;
+        const hay = (p.name + " " + (p.description ?? "") + " " + p.labels.join(" ")).toLowerCase();
+        return hay.includes(needle);
+      });
     const sorted = [...filtered];
     const activity = (p: Project) => repoActivity[p.id] ?? p.updated_at;
     sorted.sort((a, b) => {
@@ -192,7 +196,7 @@ export function DashboardClient({
         query.trim() || status ? (
           <div className="card">
             <div className="card-title">No matching repos</div>
-            <p className="card-body">{query.trim() ? "No repository name matches that search." : "No projects with that status."}</p>
+            <p className="card-body">{query.trim() ? "No name, description, or label matches that search." : "No projects with that status."}</p>
           </div>
         ) : (
           <div className="card">
@@ -213,6 +217,8 @@ export function DashboardClient({
             project={p}
             editable={authed && p.owner_id === initialUserId}
             ownerLabel={p.owner_label}
+            labels={p.labels}
+            lastActivity={repoActivity[p.id] ?? null}
             onStatusChange={(next) => handleStatusChange(p.id, next)}
           />
         ))}
