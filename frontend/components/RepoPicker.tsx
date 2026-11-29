@@ -5,6 +5,27 @@ import { createClient } from "../lib/supabase-client";
 import { fetchPublicRepoPage, GithubRequestError, type PublicRepo } from "../lib/github-public";
 import { importChosenRepos } from "../lib/github-sync";
 
+function TickBox({
+  checked,
+  onChange,
+  label
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+}) {
+  return (
+    <span className="tick">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
+      <span className="tick-face" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="11" height="11">
+          <path d="M3.2 8.3 6.3 11.2 12.8 4.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
 export function RepoPicker({ username, userId }: { username: string | null; userId: string }) {
   const router = useRouter();
   const [repos, setRepos] = useState<PublicRepo[]>([]);
@@ -120,8 +141,8 @@ export function RepoPicker({ username, userId }: { username: string | null; user
     <div className="card" style={{ marginBottom: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <p className="card-body" style={{ margin: 0 }}>Public repos for {username}. Forks and archived repos stay hidden until you ask for them.</p>
-        <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 14 }}>
-          <input type="checkbox" checked={showExtras} onChange={(e) => setShowExtras(e.target.checked)} />
+        <label className="tick-line">
+          <TickBox checked={showExtras} onChange={setShowExtras} />
           Show forks and archived{hiddenCount > 0 ? " (" + hiddenCount + ")" : ""}
         </label>
       </div>
@@ -131,12 +152,10 @@ export function RepoPicker({ username, userId }: { username: string | null; user
       <ul style={{ listStyle: "none", padding: 0, margin: "14px 0", display: "grid", gap: 10 }}>
         {shown.map((repo) => (
           <li key={repo.full_name} className="card-lite" style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <input
-              type="checkbox"
+            <TickBox
               checked={selected.has(repo.full_name)}
               onChange={() => toggle(repo.full_name)}
-              aria-label={"Track " + repo.full_name}
-              style={{ marginTop: 4 }}
+              label={"Track " + repo.full_name}
             />
             <div>
               <div className="card-title" style={{ margin: 0 }}>{repo.full_name}</div>
