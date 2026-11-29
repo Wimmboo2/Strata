@@ -115,24 +115,14 @@ export default function SettingsPage() {
     setDeleting(true);
     try {
       const supabase = createClient();
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error("You are no longer signed in");
-      let response: Response;
-      try {
-        response = await fetch("/api/backend/account/delete", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + token }
-        });
-      } catch {
-        throw new Error("The account service is still waking up. Try again in a moment.");
-      }
-      if (response.status === 502 || response.status === 503 || response.status === 504) {
-        throw new Error("The account service is still waking up. Try again in a moment.");
-      }
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error === "unauthorized" ? "You are no longer signed in" : "Could not delete the account");
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) throw new Error("You are no longer signed in");
+      const { error } = await supabase.rpc("delete_own_account");
+      if (error) {
+        if (error.code === "28000" || error.code === "42501" || error.code === "PGRST301") {
+          throw new Error("You are no longer signed in");
+        }
+        throw new Error("Could not delete the account");
       }
       await supabase.auth.signOut();
       window.location.assign("/");
