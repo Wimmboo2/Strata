@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createServerSupabaseClient } from "../../../lib/supabase-server";
 import { DashboardClient } from "../../../components/DashboardClient";
 import { ownerLabel } from "../../../lib/owner-label";
+import { MissingConfig } from "../../../components/MissingConfig";
 import type { Project } from "../../../lib/types";
 
 export const metadata: Metadata = {
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 
 export default async function ProjectsPage() {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return <MissingConfig />;
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id ?? null;
 

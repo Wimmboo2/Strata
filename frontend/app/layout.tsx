@@ -36,8 +36,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   let authed = false;
   try {
     const supabase = createServerSupabaseClient();
-    const { data } = await supabase.auth.getUser();
-    authed = !!data.user;
+    if (supabase) {
+      const { data } = await supabase.auth.getUser();
+      authed = !!data.user;
+    }
   } catch {
     authed = false;
   }

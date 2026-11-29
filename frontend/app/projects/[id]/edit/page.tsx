@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "../../../../lib/supabase-server";
 import { SignInPrompt } from "../../../../components/SignInPrompt";
 import { EditProjectForm } from "../../../../components/EditProjectForm";
+import { MissingConfig } from "../../../../components/MissingConfig";
 import type { ProjectStatus } from "../../../../lib/types";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return { title: "Setup" };
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return { title: "Sign in" };
   const { data: project } = await supabase.from("projects").select("owner_id").eq("id", params.id).maybeSingle();
@@ -16,6 +18,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
 export default async function EditProjectPage({ params }: { params: { id: string } }) {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return <MissingConfig />;
   const { data: userData } = await supabase.auth.getUser();
   const user = userData.user;
 

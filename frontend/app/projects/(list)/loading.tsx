@@ -1,10 +1,12 @@
 import { createServerSupabaseClient } from "../../../lib/supabase-server";
 import { SignInPrompt } from "../../../components/SignInPrompt";
+import { MissingConfig } from "../../../components/MissingConfig";
 
 export default async function Loading() {
   let authed = false;
   try {
     const supabase = createServerSupabaseClient();
+    if (!supabase) return <MissingConfig />;
     const { data } = await supabase.auth.getUser();
     authed = !!data.user;
   } catch {

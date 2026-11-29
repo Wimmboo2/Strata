@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { createServerSupabaseClient } from "../../lib/supabase-server";
 import { SignInPrompt } from "../../components/SignInPrompt";
 import { SettingsClient } from "../../components/SettingsClient";
+import { MissingConfig } from "../../components/MissingConfig";
 
 export async function generateMetadata(): Promise<Metadata> {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return { title: "Setup" };
   const { data } = await supabase.auth.getUser();
   if (!data.user) return { title: "Sign in" };
   return { title: "Settings" };
@@ -12,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function SettingsPage() {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return <MissingConfig />;
   const { data } = await supabase.auth.getUser();
   if (!data.user) {
     return (
