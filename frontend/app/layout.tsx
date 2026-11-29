@@ -57,8 +57,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="site-footer">
           <p className="card-meta" style={{ marginTop: 0 }}>Strata keeps projects on the account that created them.</p>
           <p style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-            <a href="/privacy">Privacy</a>
+            <a href="/">Home</a>
             <a href="/#how">How it works</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/login">Login</a>
           </p>
         </footer>
       </body>

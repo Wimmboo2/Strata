@@ -139,7 +139,8 @@ export function DashboardPreview() {
         <input className="input toolbar-search" placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: 12, display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <span className="card-meta" style={{ marginTop: 0 }}>Sample projects. Nothing here is on an account.</span>
         <span className="card-meta" style={{ marginTop: 0 }}>
           {visible.length + " project" + (visible.length === 1 ? "" : "s")}
         </span>
@@ -164,7 +165,6 @@ export function DashboardPreview() {
               </div>
               <div className="card-status-row">
                 <StatusBadge status={p.status} />
-                <span className="tag tag-neutral">Yours</span>
                 <span className="card-meta" style={{ marginTop: 0 }}>Pushed {relativeTime(p.updated_at)}</span>
               </div>
             </div>
