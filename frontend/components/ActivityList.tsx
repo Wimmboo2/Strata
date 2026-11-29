@@ -32,7 +32,7 @@ function CommitRow({ item, borderTop, showKind }: { item: CommitItem; borderTop:
     <Row borderTop={borderTop}>
       {showKind ? <><span className="tag tag-neutral">commit</span>{" "}</> : null}
       <SafeLink href={item.url}>{firstName(item.message)}</SafeLink>{" "}
-      {item.source === "manual" ? <span className="tag tag-neutral">unverified</span> : null}
+      {item.source === "manual" ? <span className="tag tag-neutral" title="Saved without Sync or a GitHub webhook, so it has not been checked against GitHub.">unverified</span> : null}
       <div className="card-meta" style={{ marginTop: 2 }}>
         {(item.author_login ?? "unknown author") + ", " + relativeTime(item.committed_at)}
       </div>
@@ -56,7 +56,7 @@ function TicketRow({
       {showKind ? <><span className="tag tag-neutral">{label}</span>{" "}</> : null}
       <SafeLink href={item.url}>{"#" + item.github_number + " " + item.title}</SafeLink>{" "}
       <span className={stateTagClass(item.state)}>{item.state}</span>{" "}
-      {item.source === "manual" ? <span className="tag tag-neutral">unverified</span> : null}
+      {item.source === "manual" ? <span className="tag tag-neutral" title="Saved without Sync or a GitHub webhook, so it has not been checked against GitHub.">unverified</span> : null}
       <div className="card-meta" style={{ marginTop: 2 }}>
         {(item.author_login ?? "unknown author") + ", " + relativeTime(item.updated_at_github)}
       </div>

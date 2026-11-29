@@ -38,9 +38,11 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
   const router = useRouter();
   const [state, setState] = useState<SyncState>("idle");
   const [message, setMessage] = useState<string | null>(null);
+  const [waking, setWaking] = useState(false);
   const [retryIn, setRetryIn] = useState(RETRY_SECONDS);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const wakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelled = useRef(false);
 
   useEffect(() => {
@@ -49,6 +51,7 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
       cancelled.current = true;
       if (retryTimer.current) clearTimeout(retryTimer.current);
       if (countdownTimer.current) clearInterval(countdownTimer.current);
+      if (wakeTimer.current) clearTimeout(wakeTimer.current);
     };
   }, []);
 
@@ -61,9 +64,15 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
       clearInterval(countdownTimer.current);
       countdownTimer.current = null;
     }
+    if (wakeTimer.current) {
+      clearTimeout(wakeTimer.current);
+      wakeTimer.current = null;
+    }
   }
 
   function finish() {
+    clearRetry();
+    setWaking(false);
     setState("done");
     setMessage("Synced just now");
     if (onDone) onDone();
@@ -71,6 +80,8 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
   }
 
   function fail(text: string) {
+    clearRetry();
+    setWaking(false);
     setState("error");
     setMessage(text);
   }
@@ -95,6 +106,10 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
     clearRetry();
     setState("syncing");
     setMessage(null);
+    setWaking(false);
+    wakeTimer.current = setTimeout(() => {
+      if (!cancelled.current) setWaking(true);
+    }, 8000);
 
     let accessToken: string | undefined;
     try {
@@ -222,7 +237,11 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
       </button>
       {state === "offline" ? (
         <span className="card-meta" style={{ marginTop: 0 }} role="status">
-          Backend is off. Retrying in {retryIn} second{retryIn === 1 ? "" : "s"}...
+          The sync service is waking up. Trying again in {retryIn} second{retryIn === 1 ? "" : "s"}.
+        </span>
+      ) : waking && busy ? (
+        <span className="card-meta" style={{ marginTop: 0 }} role="status">
+          The sync service is waking up. The first sync after it has been idle can take about a minute.
         </span>
       ) : message && !busy ? (
         <span className="card-meta" style={{ marginTop: 0 }}>{message}</span>

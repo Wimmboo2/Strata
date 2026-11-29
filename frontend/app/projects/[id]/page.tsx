@@ -132,6 +132,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
   const latestPull = pulls[0] ?? null;
   const latestIssue = issues[0] ?? null;
   const activity = toActivityItems(commits, pulls, issues);
+  const hasUnverified = [...commits, ...pulls, ...issues].some((row) => row.source === "manual");
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
@@ -201,6 +202,10 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
           {latestIssue ? <div className="card-meta">{latestIssue.title}</div> : null}
         </div>
       </div>
+
+      {hasUnverified ? (
+        <p className="card-meta">Unverified means that row was saved without Sync or a GitHub webhook, so it has not been checked against GitHub.</p>
+      ) : null}
 
       {activity.length > 0 ? (
         <section style={{ display: "grid", gap: 12 }}>
