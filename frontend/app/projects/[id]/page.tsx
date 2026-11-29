@@ -30,11 +30,10 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
   if (!sessionUser) {
     return (
       <div>
-        <p className="kicker">Library</p>
-        <h1>Projects</h1>
+        <h1>Sign in to see projects</h1>
         <div className="card">
-          <div className="card-title">Register or log in to start tracking</div>
-          <p className="card-body">Create an account or sign in to see projects and track your own repositories.</p>
+          <div className="card-title">Your projects are private</div>
+          <p className="card-body">Create an account or sign in. Strata does not show a public project list.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <a className="btn btn-primary" href="/register">Register</a>
             <a className="btn btn-secondary" href="/login">Login</a>

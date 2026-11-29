@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <a href="/projects">Dashboard</a>
             ) : (
               <>
-                <a href="/projects">Projects</a>
+                <a href="/#dashboard">See the dashboard</a>
                 <a href="/login">Login</a>
                 <a href="/register" className="btn btn-primary">Start tracking</a>
               </>

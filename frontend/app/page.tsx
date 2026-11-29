@@ -1,16 +1,22 @@
+import { DashboardPreview } from "../components/DashboardPreview";
+
 export default function Home() {
   return (
     <div>
-      <p className="kicker">Personal project tracker</p>
       <h1>
         <span style={{ display: "block" }}>Keep every project</span>
         <span style={{ display: "block" }}>on one warm shelf.</span>
       </h1>
       <p>Strata tracks status, labels, and live activity from public GitHub repos in one calm place.</p>
       <p>
-        <a className="btn btn-primary" href="/projects">Browse projects</a>{" "}
-        <a className="btn btn-secondary" href="/register">Start tracking</a>
+        <a className="btn btn-primary" href="/register">Start tracking</a>{" "}
+        <a className="btn btn-secondary" href="#dashboard">See the dashboard</a>
       </p>
+      <section id="dashboard" aria-labelledby="dashboard-heading" style={{ marginTop: 35 }}>
+        <h2 id="dashboard-heading">The dashboard</h2>
+        <p>After you register, your repos show up here. You set each one to building, finished, or paused. There is no public project list.</p>
+        <DashboardPreview />
+      </section>
       <div style={{ marginTop: 35, display: "grid", gap: 18 }}>
         <div className="feature-row" style={{ background: "var(--panel-1)", borderRadius: 28, padding: 26 }}>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}><span className="dot" /><h2 style={{ fontSize: 25, margin: 0 }}>Statuses that stay honest</h2></div>
