@@ -23,5 +23,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/projects", "/projects/:path*"]
+  matcher: ["/projects", "/projects/:path*", "/import"]
 };

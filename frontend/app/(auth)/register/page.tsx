@@ -1,11 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "../../../lib/supabase-client";
 import { PENDING_PROFILE_KEY, clearPendingProfile, githubUsernameFromUrl } from "../../../lib/pending-profile";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
@@ -51,7 +49,7 @@ export default function RegisterPage() {
       // the insert never overwrites another user's row (RLS check id = self).
       if (profileError && profileError.code !== "23505") throw profileError;
       clearPendingProfile();
-      router.push("/projects");
+      window.location.assign("/import");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {

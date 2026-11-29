@@ -1,11 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "../../../lib/supabase-client";
 import { clearPendingProfile, githubUsernameFromUrl, readPendingProfile } from "../../../lib/pending-profile";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +51,8 @@ export default function LoginPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Sign in succeeded but no user was returned");
       if (await ensureProfile(user.id)) {
-        router.push("/projects");
+        const { count, error: countError } = await supabase.from("projects").select("id", { count: "exact", head: true }).eq("owner_id", user.id);
+        window.location.assign(!countError && count === 0 ? "/import" : "/projects");
       } else {
         setNeedsSetup(true);
       }
@@ -86,7 +85,7 @@ export default function LoginPage() {
       // RLS only permits id = self, so this can never create another user's profile.
       if (insertError && insertError.code !== "23505") throw insertError;
       clearPendingProfile();
-      router.push("/projects");
+      window.location.assign("/import");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Setup failed");
     } finally {

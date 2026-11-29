@@ -1,48 +1,15 @@
 "use client";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PublicRepo } from "./github-public";
 
 export interface SyncRepo {
   id: string;
   repo_full_name: string;
 }
 
-export async function conditionalGet(url: string, key: string): Promise<{ fresh: false } | { fresh: true; data: unknown[] }> {
-  const etag = localStorage.getItem(key);
-  const res = await fetch(url, { headers: etag ? { "If-None-Match": etag } : {} });
-  if (res.status === 304) return { fresh: false };
-  if (!res.ok) throw new Error("GitHub responded " + res.status);
-  const next = res.headers.get("etag");
-  if (next) localStorage.setItem(key, next);
-  else localStorage.removeItem(key);
-  return { fresh: true, data: (await res.json()) as unknown[] };
-}
-
-export async function importProfileRepos(supabase: SupabaseClient, userId: string, opts?: { force?: boolean }): Promise<number> {
-  const { data: profile } = await supabase.from("profiles").select("github_username").eq("id", userId).single();
-  const username = (profile?.github_username as string | null) ?? null;
-  if (!username) return 0;
-
-  const url = "https://api.github.com/users/" + encodeURIComponent(username) + "/repos?per_page=100&sort=updated";
-  const listKey = "strata-repolist:v2:" + username;
-  let fresh: Record<string, any>[] | null = null;
-
-  if (opts?.force) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("GitHub responded " + res.status);
-    const etag = res.headers.get("etag");
-    if (etag) localStorage.setItem(listKey, etag);
-    fresh = (await res.json()) as Record<string, any>[];
-  } else {
-    const result = await conditionalGet(url, listKey);
-    if (!result.fresh) return 0;
-    fresh = result.data as Record<string, any>[];
-  }
-
-  const repos = fresh.filter((r) => r && typeof r.full_name === "string");
-  if (repos.length === 0) return 0;
-
+export async function importChosenRepos(supabase: SupabaseClient, userId: string, repos: PublicRepo[]): Promise<{ added: number; skipped: number }> {
   const { data: myProjects } = await supabase.from("projects").select("id").eq("owner_id", userId);
-  const projectIds = (myProjects ?? []).map((p) => p.id);
+  const projectIds = (myProjects ?? []).map((p) => p.id as string);
   const existing = new Map<string, { id: string; pushed_at: string | null }>();
   if (projectIds.length > 0) {
     const { data: repoRows } = await supabase.from("project_repos").select("id,repo_full_name,pushed_at").in("project_id", projectIds);
@@ -52,33 +19,57 @@ export async function importProfileRepos(supabase: SupabaseClient, userId: strin
   }
 
   let added = 0;
-  for (const r of repos) {
-    const fullName = String(r.full_name).toLowerCase();
-    const pushedAt = typeof r.pushed_at === "string" ? r.pushed_at : null;
+  let skipped = 0;
+  for (const repo of repos) {
+    const fullName = repo.full_name.toLowerCase();
     const known = existing.get(fullName);
     if (known) {
-      if (pushedAt && pushedAt !== known.pushed_at) {
-        await supabase.from("project_repos").update({ pushed_at: pushedAt }).eq("id", known.id);
+      if (repo.pushed_at && repo.pushed_at !== known.pushed_at) {
+        await supabase.from("project_repos").update({ pushed_at: repo.pushed_at }).eq("id", known.id);
       }
+      skipped++;
       continue;
     }
     const { data: created, error } = await supabase
       .from("projects")
       .insert({
         owner_id: userId,
-        name: typeof r.name === "string" && r.name ? r.name : fullName,
-        description: typeof r.description === "string" ? r.description : "",
+        name: repo.name || fullName,
+        description: repo.description,
         status: "building"
       })
       .select()
       .single();
     if (error || !created) continue;
-    const { error: linkError } = await supabase.from("project_repos").insert({ project_id: created.id, repo_full_name: fullName, pushed_at: pushedAt });
+    const { error: linkError } = await supabase.from("project_repos").insert({
+      project_id: created.id,
+      repo_full_name: fullName,
+      pushed_at: repo.pushed_at
+    });
     if (linkError) {
       await supabase.from("projects").delete().eq("id", created.id);
       continue;
     }
+    existing.set(fullName, { id: "", pushed_at: repo.pushed_at });
     added++;
   }
-  return added;
+  return { added, skipped };
+}
+
+export async function linkRepoToProject(supabase: SupabaseClient, userId: string, projectId: string, repo: PublicRepo): Promise<"added" | "exists"> {
+  const { data: owned } = await supabase.from("projects").select("id").eq("id", projectId).eq("owner_id", userId).maybeSingle();
+  if (!owned) throw new Error("That project is not on your account.");
+  const { data: myProjects } = await supabase.from("projects").select("id").eq("owner_id", userId);
+  const projectIds = (myProjects ?? []).map((p) => p.id as string);
+  if (projectIds.length > 0) {
+    const { data: rows } = await supabase.from("project_repos").select("id,project_id").eq("repo_full_name", repo.full_name).in("project_id", projectIds);
+    if ((rows ?? []).length > 0) return "exists";
+  }
+  const { error } = await supabase.from("project_repos").insert({
+    project_id: projectId,
+    repo_full_name: repo.full_name,
+    pushed_at: repo.pushed_at
+  });
+  if (error) throw new Error(error.message);
+  return "added";
 }

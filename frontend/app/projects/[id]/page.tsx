@@ -6,6 +6,8 @@ import { BackLink } from "../../../components/BackLink";
 import { repoPageUrl } from "../../../lib/urls";
 import { ActivityList, type CommitItem, type PullItem, type IssueItem } from "../../../components/ActivityList";
 import { CountUp } from "../../../components/CountUp";
+import { AddRepoForm } from "../../../components/AddRepoForm";
+import { UnlinkRepoButton } from "../../../components/UnlinkRepoButton";
 import { relativeTime } from "../../../lib/format";
 import type { ProjectStatus } from "../../../lib/types";
 import { ownerLabel } from "../../../lib/owner-label";
@@ -120,6 +122,19 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
           {primary ? <SyncButton repos={[{ id: primary.id, repo_full_name: primary.repo_full_name }]} /> : null}
         </div>
       ) : null}
+      {isOwner && sessionUser ? (
+        <section style={{ display: "grid", gap: 12 }}>
+          <h2 style={{ margin: 0 }}>Repositories</h2>
+          {repos.length === 0 ? <p className="card-body">No repo linked. This project stays until you delete it.</p> : null}
+          {repos.map((repo) => (
+            <div key={repo.id} className="card-lite" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+              <span>{repo.repo_full_name}</span>
+              <UnlinkRepoButton repoId={repo.id} name={repo.repo_full_name} />
+            </div>
+          ))}
+          <AddRepoForm userId={sessionUser.id} projectId={project.id} />
+        </section>
+      ) : null}
 
       <div className="grid-3">
         <div className="card" style={{ background: "var(--panel-1)" }}>
@@ -131,7 +146,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
               <div className="card-meta">{(latestCommit.author_login ?? "unknown author") + ", " + relativeTime(latestCommit.committed_at)}</div>
             </>
           ) : (
-            <p className="card-body" style={{ margin: 0 }}>Nothing synced yet. Press Sync.</p>
+            <p className="card-body" style={{ margin: 0 }}>{repos.length === 0 ? "No repo linked yet." : "Nothing synced yet. Press Sync."}</p>
           )}
         </div>
         <div className="card" style={{ background: "var(--panel-2)" }}>

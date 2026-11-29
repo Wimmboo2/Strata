@@ -1,16 +1,15 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "../lib/supabase-client";
+import { useEffect, useMemo, useState } from "react";
 import type { Project, ProjectStatus } from "../lib/types";
-
-type ListedProject = Project & { owner_label: string };
+import type { SyncRepo } from "../lib/github-sync";
 import { ProjectCard } from "./ProjectCard";
 import { SyncButton } from "./SyncButton";
 import { InstallAppButton } from "./InstallAppButton";
 import { SortDropdown } from "./SortDropdown";
 import { CountUp } from "./CountUp";
-import { importProfileRepos, type SyncRepo } from "../lib/github-sync";
+import { AddRepoForm } from "./AddRepoForm";
+
+type ListedProject = Project & { owner_label: string };
 
 const TABS: { value: ProjectStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -40,7 +39,6 @@ export function DashboardClient({
   initialAuthed: boolean;
   initialUserId: string | null;
 }) {
-  const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
   const [myRepos, setMyRepos] = useState(initialMyRepos);
   const [repoActivity, setRepoActivity] = useState(initialRepoActivity);
@@ -48,11 +46,6 @@ export function DashboardClient({
   const [status, setStatus] = useState<ProjectStatus | "">("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const didImport = useRef(false);
-
   useEffect(() => {
     setProjects(initialProjects);
   }, [initialProjects]);
@@ -62,23 +55,6 @@ export function DashboardClient({
   useEffect(() => {
     setRepoActivity(initialRepoActivity);
   }, [initialRepoActivity]);
-
-  useEffect(() => {
-    if (!initialAuthed || !initialUserId || didImport.current) return;
-    didImport.current = true;
-    (async () => {
-      try {
-        const supabase = createClient();
-        const added = await importProfileRepos(supabase, initialUserId);
-        if (added > 0) {
-          setNotice("Added " + added + " repo" + (added === 1 ? "" : "s") + " from GitHub");
-          router.refresh();
-        }
-      } catch {
-        // silent: import is best-effort
-      }
-    })();
-  }, [initialAuthed, initialUserId, router]);
 
   const scoped = useMemo(
     () => projects.filter((p) => scope === "all" || p.owner_id === initialUserId),
@@ -117,27 +93,6 @@ export function DashboardClient({
     }),
     [scoped]
   );
-
-  async function onAddRepos() {
-    if (adding || !initialUserId) return;
-    setAdding(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const supabase = createClient();
-      const added = await importProfileRepos(supabase, initialUserId, { force: true });
-      if (added > 0) {
-        setNotice("Added " + added + " repo" + (added === 1 ? "" : "s"));
-        router.refresh();
-      } else {
-        setNotice("No new repos found on GitHub");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Add repos failed");
-    } finally {
-      setAdding(false);
-    }
-  }
 
   function handleStatusChange(projectId: string, next: ProjectStatus) {
     setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, status: next, updated_at: new Date().toISOString() } : p)));
@@ -218,13 +173,16 @@ export function DashboardClient({
         <input className="input" style={{ maxWidth: 220 }} placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
-      {error ? <p className="form-error">{error}</p> : null}
-      {notice ? <p className="card-meta" style={{ marginBottom: 12 }}>{notice}</p> : null}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+      {authed && initialUserId ? (
+        <div style={{ marginBottom: 18 }}>
+          <AddRepoForm userId={initialUserId} />
+        </div>
+      ) : null}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
         <span className="card-meta" style={{ marginTop: 0 }}>{visible.length + " project" + (visible.length === 1 ? "" : "s")}</span>
         {authed ? (
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-            <button className="btn btn-secondary" onClick={onAddRepos} disabled={adding}>{adding ? "Adding" : "Add repos"}</button>
+          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <a className="btn btn-secondary" href="/import">Choose repos</a>
             <SyncButton repos={myRepos} />
             <InstallAppButton />
           </span>
@@ -241,10 +199,10 @@ export function DashboardClient({
             <div className="card-title">No projects yet</div>
             <p className="card-body">
               {scope === "mine" && projects.some((p) => p.owner_id !== initialUserId)
-                ? "Add repos to pull your public GitHub repositories in. Switch to Everyone to see other people's projects."
-                : "Add repos to pull your public GitHub repositories in automatically."}
+                ? "Choose the repos you want to track, or switch to Everyone to see other people's projects."
+                : "Choose the public repos you want to track. Nothing is imported until you pick them."}
             </p>
-            <p><button className="btn btn-primary" onClick={onAddRepos} disabled={adding}>{adding ? "Adding" : "Add repos"}</button></p>
+            <p><a className="btn btn-primary" href="/import">Choose repos</a></p>
           </div>
         )
       ) : null}
