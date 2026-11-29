@@ -212,21 +212,45 @@ select.input { border-radius: 999px; }
   outline-offset: 1px;
 }
 
-.washed {
-  filter: saturate(0.6) contrast(0.85) brightness(1.1) opacity(0.94);
-  border-radius: calc(2 * var(--radius-lg));
-  overflow: hidden;
-  display: block;
-  max-width: 100%;
-}
-
-.circle-deco {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
 .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-accent); display: inline-block; }
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 18px 18px 18px 64px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent-100);
+  color: var(--accent-700);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.site-footer {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 26px 36px;
+}
 
 .feature-row {
   display: grid;

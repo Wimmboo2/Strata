@@ -31,6 +31,14 @@ export default function Home() {
           <p style={{ margin: 0 }}>Commits, pull requests, and issues are copied into Strata so pages load fast and history stays put.</p>
         </div>
       </div>
+      <section id="how" aria-labelledby="how-heading" style={{ marginTop: 35 }}>
+        <h2 id="how-heading">How it works</h2>
+        <ol className="steps">
+          <li>Register with your email and a GitHub profile link.</li>
+          <li>Choose the public repos to track. Forks and archived repos stay out unless you include them.</li>
+          <li>Set a status and labels, then sync commits, pull requests, and issues.</li>
+        </ol>
+      </section>
       <div className="tint-patch" style={{ marginTop: 35 }}>
         <h2>Start with one project</h2>
         <p>Register with email and your GitHub profile link, then link a public repo.</p>
