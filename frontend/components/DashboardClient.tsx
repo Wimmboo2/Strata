@@ -9,7 +9,7 @@ import { SortDropdown } from "./SortDropdown";
 import { CountUp } from "./CountUp";
 import { AddRepoForm } from "./AddRepoForm";
 
-type ListedProject = Project & { owner_label: string; labels: string[] };
+type ListedProject = Project & { owner_label: string; labels: string[]; repo_name: string | null };
 
 const TABS: { value: ProjectStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -67,7 +67,7 @@ export function DashboardClient({
       .filter((p) => !status || p.status === status)
       .filter((p) => {
         if (!needle) return true;
-        const hay = (p.name + " " + (p.description ?? "") + " " + p.labels.join(" ")).toLowerCase();
+        const hay = (p.name + " " + (p.description ?? "") + " " + (p.repo_name ?? "") + " " + p.labels.join(" ")).toLowerCase();
         return hay.includes(needle);
       });
     const sorted = [...filtered];
@@ -208,6 +208,7 @@ export function DashboardClient({
             project={p}
             editable={authed && p.owner_id === initialUserId}
             ownerLabel={p.owner_label}
+            repoName={p.repo_name}
             labels={p.labels}
             lastActivity={repoActivity[p.id] ?? null}
             onStatusChange={(next) => handleStatusChange(p.id, next)}
