@@ -21,8 +21,8 @@ export function AuthStatus() {
   }, []);
   if (!label) return null;
   return (
-    <span style={{ marginLeft: "auto", display: "inline-flex", gap: 10, alignItems: "center" }}>
-      <span className="tag tag-neutral">{label}</span>
+    <span className="nav-account">
+      <span className="tag tag-neutral" title={label}>{label}</span>
       <button
         className="btn btn-ghost"
         onClick={async () => {

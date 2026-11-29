@@ -75,6 +75,12 @@ const installStatusLimiter = rateLimit({
   max: 30,
   key: (req) => "installstatus:" + crypto.createHash("sha256").update(req.header("authorization") ?? "none").digest("hex")
 });
+// Account deletion is rare. Budget it per token so a cold start can be retried.
+const accountDeleteLimiter = rateLimit({
+  windowMs: 10 * 60_000,
+  max: 5,
+  key: (req) => "acctdel:" + crypto.createHash("sha256").update(req.header("authorization") ?? "none").digest("hex")
+});
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
@@ -295,6 +301,28 @@ app.get(
       skipped: job.skipped,
       error: job.error
     });
+  })
+);
+
+// Delete the signed-in account. The id comes from the access token, never
+// from the body. Profiles and projects cascade from auth.users.
+app.post(
+  "/account/delete",
+  accountDeleteLimiter,
+  asyncHandler(async (req, res) => {
+    const userId = await resolveUserId(req);
+    if (!userId) {
+      res.status(401).json({ error: "unauthorized" });
+      return;
+    }
+    const { error } = await getAdminClient().auth.admin.deleteUser(userId);
+    if (error && !/not found/i.test(error.message)) {
+      console.error("account delete failed", error.message);
+      res.status(500).json({ error: "Could not delete the account" });
+      return;
+    }
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.json({ ok: true });
   })
 );
 

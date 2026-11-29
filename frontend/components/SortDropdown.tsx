@@ -59,8 +59,7 @@ export function SortDropdown({
     <span className="dropdown-wrap" ref={ref}>
       <button
         type="button"
-        className="input chip-btn"
-        style={{ width: "auto", display: "inline-flex", alignItems: "center", justifyContent: "space-between", gap: 10, minWidth: 200 }}
+        className="input chip-btn sort-trigger"
         onClick={toggle}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -70,7 +69,7 @@ export function SortDropdown({
         <Chevron open={open} />
       </button>
       {open ? (
-        <span className={"dropdown" + (up ? " dropdown-up" : "")} role="listbox" style={{ minWidth: 220 }}>
+        <span className={"dropdown" + (up ? " dropdown-up" : "")} role="listbox">
           {options.map((o) => (
             <button
               key={o.value}

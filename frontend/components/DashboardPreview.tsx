@@ -121,8 +121,8 @@ export function DashboardPreview() {
           </div>
         </div>
       </div>
-      <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Filter by status">
+      <div className="toolbar">
+        <div className="pill-tabs" role="tablist" aria-label="Filter by status">
           {TABS.map((t) => (
             <button
               key={t.label}
@@ -136,7 +136,7 @@ export function DashboardPreview() {
             </button>
           ))}
         </div>
-        <input className="input" style={{ maxWidth: 220 }} placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
+        <input className="input toolbar-search" placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
       <div style={{ marginBottom: 12 }}>
@@ -162,9 +162,9 @@ export function DashboardPreview() {
                   <span key={name} className="tag tag-neutral">{name}</span>
                 ))}
               </div>
-              <div className="card-meta" style={{ marginTop: 8 }}>Yours</div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+              <div className="card-status-row">
                 <StatusBadge status={p.status} />
+                <span className="tag tag-neutral">Yours</span>
                 <span className="card-meta" style={{ marginTop: 0 }}>Pushed {relativeTime(p.updated_at)}</span>
               </div>
             </div>

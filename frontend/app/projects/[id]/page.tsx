@@ -149,9 +149,11 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
             project.name
           )}
         </h1>
-        <StatusPicker projectId={project.id} status={project.status as ProjectStatus} editable={isOwner} />
+        <span className="card-status-row" style={{ marginTop: 0 }}>
+          <StatusPicker projectId={project.id} status={project.status as ProjectStatus} editable={isOwner} />
+          <span className="tag tag-neutral">{ownerName}</span>
+        </span>
       </div>
-      <p className="card-meta" style={{ marginTop: 0 }}>{ownerName}</p>
       {project.description ? <p>{project.description}</p> : null}
       <div className="dropdown-wrap">
         <LabelChips projectId={project.id} labels={labels.map((l) => l.name)} editable={isOwner} suggestions={suggestions} />
