@@ -34,7 +34,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <nav className="nav" aria-label="Primary">
             <a className="nav-brand" href={authed ? "/projects" : "/"}>Strata</a>
             {authed ? (
-              <a href="/projects">Dashboard</a>
+              <>
+                <a href="/projects">Dashboard</a>
+                <a href="/settings">Settings</a>
+              </>
             ) : (
               <>
                 <a href="/#dashboard">See the dashboard</a>
