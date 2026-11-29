@@ -8,6 +8,7 @@ export function ProjectCard({
   project,
   editable,
   ownerLabel,
+  repoName,
   labels,
   lastActivity,
   onStatusChange
@@ -15,14 +16,25 @@ export function ProjectCard({
   project: Project;
   editable: boolean;
   ownerLabel: string;
+  repoName: string | null;
   labels: string[];
   lastActivity: string | null;
   onStatusChange?: (next: ProjectStatus) => void;
 }) {
   return (
     <div className="card card-clickable">
-      <Link className="card-cover" href={"/projects/" + project.id} aria-label={"Open " + project.name} />
+      <Link
+        className="card-cover"
+        href={"/projects/" + project.id}
+        aria-label={"Open " + (repoName || project.name)}
+        onKeyDown={(event) => {
+          if (event.key !== " ") return;
+          event.preventDefault();
+          event.currentTarget.click();
+        }}
+      />
       <div className="card-title" style={{ marginTop: 0 }}>{project.name}</div>
+      {repoName ? <div className="card-meta">{repoName}</div> : null}
       {project.description ? <p className="card-body">{project.description}</p> : null}
       {labels.length > 0 ? (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>

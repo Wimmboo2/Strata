@@ -115,6 +115,12 @@ export function RepoPicker({ username, userId }: { username: string | null; user
     try {
       const supabase = createClient();
       const result = await importChosenRepos(supabase, userId, chosen);
+      if (result.failed.length > 0) {
+        const detail = result.failed.map((item) => item.name + ": " + item.message).join(" ");
+        setError((result.added > 0 ? "Imported " + result.added + ". " : "") + detail);
+        setImporting(false);
+        return;
+      }
       if (result.added === 0 && result.skipped > 0) {
         setError("Those repos are already in your projects.");
         setImporting(false);

@@ -43,7 +43,11 @@ cd backend && npm install && npm run dev
 
 The site is at [http://localhost:3000](http://localhost:3000). The backend listens on port 3001 unless `PORT` is set. The frontend proxies `/api/backend/*` to `BACKEND_INTERNAL_URL`.
 
-`npm run typecheck` in either folder runs the TypeScript check.
+`npm run lint` in either folder runs the TypeScript check. There is no automated test suite yet.
+
+`npm run build` in `frontend` succeeds before the env files exist. Pages that need the database then show a setup message until `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set.
+
+Next.js is on 14.2.35, the patched release for this major version. Some later security advisories are fixed only in Next 15 or 16.
 
 ## Sync
 

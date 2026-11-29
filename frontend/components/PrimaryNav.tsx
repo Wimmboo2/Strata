@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 export function PrimaryNav({ authed, children }: { authed: boolean; children: ReactNode }) {
   const path = usePathname() || "/";
+  const authPage = path === "/login" || path === "/register";
 
   function current(href: string) {
     if (href === "/projects") return path === "/projects" || path.startsWith("/projects/");
@@ -19,6 +20,8 @@ export function PrimaryNav({ authed, children }: { authed: boolean; children: Re
           <a href="/projects" aria-current={current("/projects") ? "page" : undefined}>Dashboard</a>
           <a href="/settings" aria-current={current("/settings") ? "page" : undefined}>Settings</a>
         </>
+      ) : authPage ? (
+        <a href={path === "/login" ? "/register" : "/login"}>{path === "/login" ? "Register" : "Login"}</a>
       ) : (
         <>
           <a href="/#dashboard">See the dashboard</a>

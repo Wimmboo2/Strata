@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createServerSupabaseClient } from "../../lib/supabase-server";
 import { AddRepoForm } from "../../components/AddRepoForm";
 import { RepoPicker } from "../../components/RepoPicker";
+import { MissingConfig } from "../../components/MissingConfig";
 
 export const metadata: Metadata = {
   title: "Choose repos"
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 
 export default async function ImportPage() {
   const supabase = createServerSupabaseClient();
+  if (!supabase) return <MissingConfig />;
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id ?? null;
 
