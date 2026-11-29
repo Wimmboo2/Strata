@@ -5,6 +5,7 @@ import { AuthStatus } from "../components/AuthStatus";
 import { PrimaryNav } from "../components/PrimaryNav";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { createServerSupabaseClient } from "../lib/supabase-server";
+import { siteUrl } from "../lib/site";
 
 const caprasimo = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--font-caprasimo", display: "swap" });
 const figtree = Figtree({ weight: ["400", "600", "700"], subsets: ["latin"], variable: "--font-figtree", display: "swap" });
@@ -12,20 +13,19 @@ const figtree = Figtree({ weight: ["400", "600", "700"], subsets: ["latin"], var
 const description = "Track personal projects with status, labels, and live activity from public GitHub repos.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Strata",
     template: "%s · Strata"
   },
   description,
   openGraph: {
-    title: "Strata",
     description,
     siteName: "Strata",
     type: "website"
   },
   twitter: {
-    card: "summary",
-    title: "Strata",
+    card: "summary_large_image",
     description
   }
 };
