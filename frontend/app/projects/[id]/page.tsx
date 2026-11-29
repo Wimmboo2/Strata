@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "../../../lib/supabase-server";
 import { StatusPicker } from "../../../components/StatusPicker";
 import { LabelChips } from "../../../components/LabelChips";
@@ -11,7 +13,17 @@ import { UnlinkRepoButton } from "../../../components/UnlinkRepoButton";
 import { relativeTime } from "../../../lib/format";
 import type { ProjectStatus } from "../../../lib/types";
 import { ownerLabel } from "../../../lib/owner-label";
+import { SignInPrompt } from "../../../components/SignInPrompt";
 import Link from "next/link";
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const supabase = createServerSupabaseClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { title: "Sign in" };
+  const { data: project } = await supabase.from("projects").select("name").eq("id", params.id).maybeSingle();
+  if (!project) notFound();
+  return { title: project.name };
+}
 
 function firstName(message: string) {
   return message.split("\n")[0];
@@ -32,21 +44,15 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
 
   if (!sessionUser) {
     return (
-      <div>
-        <h1>Sign in to see projects</h1>
-        <div className="card">
-          <div className="card-title">Your projects are private</div>
-          <p className="card-body">Create an account or sign in. Strata does not show a public project list.</p>
-          <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-primary" href="/register">Register</a>
-            <a className="btn btn-secondary" href="/login">Login</a>
-          </p>
-        </div>
-      </div>
+      <SignInPrompt
+        heading="Sign in to see projects"
+        title="Your projects are private"
+        body="Create an account or sign in. Strata does not show a public project list."
+      />
     );
   }
 
-  if (!project) return <p>Project not found.</p>;
+  if (!project) notFound();
 
   const isOwner = sessionUser?.id === project.owner_id;
   const { data: ownerProfile } = await supabase

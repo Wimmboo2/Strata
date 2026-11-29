@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { createServerSupabaseClient } from "../../lib/supabase-server";
 import { AddRepoForm } from "../../components/AddRepoForm";
 import { RepoPicker } from "../../components/RepoPicker";
+
+export const metadata: Metadata = {
+  title: "Choose repos"
+};
 
 export default async function ImportPage() {
   const supabase = createServerSupabaseClient();

@@ -1,7 +1,12 @@
-import { createServerSupabaseClient } from "../../lib/supabase-server";
-import { DashboardClient } from "../../components/DashboardClient";
-import { ownerLabel } from "../../lib/owner-label";
-import type { Project } from "../../lib/types";
+import type { Metadata } from "next";
+import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { DashboardClient } from "../../../components/DashboardClient";
+import { ownerLabel } from "../../../lib/owner-label";
+import type { Project } from "../../../lib/types";
+
+export const metadata: Metadata = {
+  title: "Dashboard"
+};
 
 export default async function ProjectsPage() {
   const supabase = createServerSupabaseClient();

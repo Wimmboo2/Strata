@@ -8,9 +8,25 @@ import { createServerSupabaseClient } from "../lib/supabase-server";
 const caprasimo = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--font-caprasimo", display: "swap" });
 const figtree = Figtree({ weight: ["400", "600", "700"], subsets: ["latin"], variable: "--font-figtree", display: "swap" });
 
+const description = "Track personal projects with status, labels, and live activity from public GitHub repos.";
+
 export const metadata: Metadata = {
-  title: "Strata",
-  description: "Track personal projects with status, labels, and live activity from public GitHub repos."
+  title: {
+    default: "Strata",
+    template: "%s · Strata"
+  },
+  description,
+  openGraph: {
+    title: "Strata",
+    description,
+    siteName: "Strata",
+    type: "website"
+  },
+  twitter: {
+    card: "summary",
+    title: "Strata",
+    description
+  }
 };
 
 const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();`;
