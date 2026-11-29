@@ -497,6 +497,60 @@ select.input { border-radius: 999px; }
   padding: 16px;
 }
 
+.tick {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  margin-top: 2px;
+}
+
+.tick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tick-face {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--color-text) 42%, transparent);
+  display: grid;
+  place-items: center;
+  color: #fff8ef;
+  background: transparent;
+  pointer-events: none;
+}
+
+.tick-face svg { opacity: 0; }
+
+.tick input:checked + .tick-face {
+  background: var(--accent-600);
+  border-color: var(--accent-600);
+}
+
+.tick input:checked + .tick-face svg { opacity: 1; }
+
+.tick input:hover + .tick-face { border-color: var(--accent-600); }
+
+.tick input:focus-visible + .tick-face {
+  outline: 2px solid var(--accent-700);
+  outline-offset: 2px;
+}
+
+.tick-line {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tick-line .tick { margin-top: 0; }
+
 .stat-number {
   font-family: var(--font-body);
   font-weight: 700;
@@ -610,6 +664,10 @@ html[data-theme="dark"] {
 
 html[data-theme="dark"] .btn-primary {
   background: #9184d9;
+  color: #161826;
+}
+
+html[data-theme="dark"] .tick input:checked + .tick-face {
   color: #161826;
 }
 
