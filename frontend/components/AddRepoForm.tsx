@@ -35,6 +35,10 @@ export function AddRepoForm({ userId, projectId }: { userId: string; projectId?:
         setNotice("Linked " + repo.full_name + ".");
       } else {
         const result = await importChosenRepos(supabase, userId, [repo]);
+        if (result.failed.length > 0) {
+          setError(result.failed.map((item) => item.name + ": " + item.message).join(" "));
+          return;
+        }
         if (result.added === 0) {
           setError(result.skipped > 0 ? "That repo is already in your projects." : "Could not add that repo.");
           return;
