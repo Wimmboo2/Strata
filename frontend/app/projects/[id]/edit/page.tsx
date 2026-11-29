@@ -20,6 +20,8 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -65,11 +67,13 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
   }
 
   async function onDelete() {
-    if (!confirm("Delete this project?")) return;
+    setDeleting(true);
+    setError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("projects").delete().eq("id", params.id);
-    if (error) {
-      setError(error.message);
+    const { data, error: deleteError } = await supabase.from("projects").delete().eq("id", params.id).select("id");
+    if (deleteError || !data?.length) {
+      setDeleting(false);
+      setError(deleteError?.message ? "Could not delete the project. " + deleteError.message : "Could not delete the project.");
       return;
     }
     router.push("/projects");
@@ -114,9 +118,22 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
             />
           </div>
           <div className="field"><label htmlFor="elabels">Labels</label><input id="elabels" className="input" value={labels} onChange={(e) => setLabels(e.target.value)} placeholder="frontend, side-project" /></div>
-          {error ? <p className="form-error">{error}</p> : null}
-          <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</button>{" "}
-          <button className="btn btn-secondary" type="button" onClick={onDelete}>Delete project</button>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button className="btn btn-primary" type="submit" disabled={saving || deleting}>{saving ? "Saving" : "Save"}</button>
+            {confirmingDelete ? null : (
+              <button className="btn btn-secondary" type="button" onClick={() => { setError(null); setConfirmingDelete(true); }}>Delete project</button>
+            )}
+          </div>
+          {confirmingDelete ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
+              <p className="card-body" style={{ margin: 0 }}>This deletes the project, its labels, linked repos, and synced activity. You cannot undo it.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="btn btn-secondary" type="button" onClick={onDelete} disabled={deleting}>{deleting ? "Deleting" : "Delete this project"}</button>
+                <button className="btn btn-ghost" type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Cancel</button>
+              </div>
+            </div>
+          ) : null}
         </form>
       </div>
     </div>

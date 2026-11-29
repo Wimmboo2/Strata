@@ -24,6 +24,7 @@ export function StatusPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(status);
   const { ref, up, measure } = useDropdownFlip<HTMLSpanElement>(220);
 
@@ -48,13 +49,20 @@ export function StatusPicker({
     setOpen(false);
     if (next === local || busy) return;
     setBusy(true);
+    setError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("projects").update({ status: next, updated_at: new Date().toISOString() }).eq("id", projectId);
+    const { data, error: updateError } = await supabase
+      .from("projects")
+      .update({ status: next, updated_at: new Date().toISOString() })
+      .eq("id", projectId)
+      .select("id");
     setBusy(false);
-    if (!error) {
-      setLocal(next);
-      onChange?.(next);
+    if (updateError || !data?.length) {
+      setError(updateError?.message ? "Could not save the status. " + updateError.message : "Could not save the status.");
+      return;
     }
+    setLocal(next);
+    onChange?.(next);
   }
 
   if (!editable) {
@@ -76,6 +84,7 @@ export function StatusPicker({
           ))}
         </span>
       ) : null}
+      {error ? <span className="form-error" role="alert" style={{ flexBasis: "100%" }}>{error}</span> : null}
     </span>
   );
 }
