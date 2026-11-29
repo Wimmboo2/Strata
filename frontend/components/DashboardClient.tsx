@@ -1,14 +1,15 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "../lib/supabase-client";
+import { useEffect, useMemo, useState } from "react";
 import type { Project, ProjectStatus } from "../lib/types";
+import type { SyncRepo } from "../lib/github-sync";
 import { ProjectCard } from "./ProjectCard";
 import { SyncButton } from "./SyncButton";
 import { InstallAppButton } from "./InstallAppButton";
 import { SortDropdown } from "./SortDropdown";
 import { CountUp } from "./CountUp";
-import { importProfileRepos, type SyncRepo } from "../lib/github-sync";
+import { AddRepoForm } from "./AddRepoForm";
+
+type ListedProject = Project & { owner_label: string; labels: string[] };
 
 const TABS: { value: ProjectStatus | ""; label: string }[] = [
   { value: "", label: "All" },
@@ -32,24 +33,19 @@ export function DashboardClient({
   initialAuthed,
   initialUserId
 }: {
-  initialProjects: Project[];
+  initialProjects: ListedProject[];
   initialMyRepos: SyncRepo[];
   initialRepoActivity: Record<string, string>;
   initialAuthed: boolean;
   initialUserId: string | null;
 }) {
-  const router = useRouter();
   const [projects, setProjects] = useState(initialProjects);
   const [myRepos, setMyRepos] = useState(initialMyRepos);
   const [repoActivity, setRepoActivity] = useState(initialRepoActivity);
+  const [scope, setScope] = useState<"mine" | "all">("mine");
   const [status, setStatus] = useState<ProjectStatus | "">("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const didImport = useRef(false);
-
   useEffect(() => {
     setProjects(initialProjects);
   }, [initialProjects]);
@@ -60,28 +56,20 @@ export function DashboardClient({
     setRepoActivity(initialRepoActivity);
   }, [initialRepoActivity]);
 
-  useEffect(() => {
-    if (!initialAuthed || !initialUserId || didImport.current) return;
-    didImport.current = true;
-    (async () => {
-      try {
-        const supabase = createClient();
-        const added = await importProfileRepos(supabase, initialUserId);
-        if (added > 0) {
-          setNotice("Added " + added + " repo" + (added === 1 ? "" : "s") + " from GitHub");
-          router.refresh();
-        }
-      } catch {
-        // silent: import is best-effort
-      }
-    })();
-  }, [initialAuthed, initialUserId, router]);
+  const scoped = useMemo(
+    () => projects.filter((p) => scope === "all" || p.owner_id === initialUserId),
+    [projects, scope, initialUserId]
+  );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = projects
+    const filtered = scoped
       .filter((p) => !status || p.status === status)
-      .filter((p) => !needle || p.name.toLowerCase().includes(needle));
+      .filter((p) => {
+        if (!needle) return true;
+        const hay = (p.name + " " + (p.description ?? "") + " " + p.labels.join(" ")).toLowerCase();
+        return hay.includes(needle);
+      });
     const sorted = [...filtered];
     const activity = (p: Project) => repoActivity[p.id] ?? p.updated_at;
     sorted.sort((a, b) => {
@@ -99,37 +87,16 @@ export function DashboardClient({
       }
     });
     return sorted;
-  }, [projects, status, query, sort, repoActivity]);
+  }, [scoped, status, query, sort, repoActivity]);
 
   const counts = useMemo(
     () => ({
-      building: projects.filter((p) => p.status === "building").length,
-      finished: projects.filter((p) => p.status === "finished").length,
-      paused: projects.filter((p) => p.status === "paused").length
+      building: scoped.filter((p) => p.status === "building").length,
+      finished: scoped.filter((p) => p.status === "finished").length,
+      paused: scoped.filter((p) => p.status === "paused").length
     }),
-    [projects]
+    [scoped]
   );
-
-  async function onAddRepos() {
-    if (adding || !initialUserId) return;
-    setAdding(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const supabase = createClient();
-      const added = await importProfileRepos(supabase, initialUserId, { force: true });
-      if (added > 0) {
-        setNotice("Added " + added + " repo" + (added === 1 ? "" : "s"));
-        router.refresh();
-      } else {
-        setNotice("No new repos found on GitHub");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Add repos failed");
-    } finally {
-      setAdding(false);
-    }
-  }
 
   function handleStatusChange(projectId: string, next: ProjectStatus) {
     setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, status: next, updated_at: new Date().toISOString() } : p)));
@@ -140,11 +107,10 @@ export function DashboardClient({
   if (!authed) {
     return (
       <div>
-        <p className="kicker">Library</p>
-        <h1>Projects</h1>
+        <h1>Sign in to see projects</h1>
         <div className="card">
-          <div className="card-title">Register or log in to start tracking</div>
-          <p className="card-body">Create an account or sign in to see projects and track your own repositories.</p>
+          <div className="card-title">Your projects are private</div>
+          <p className="card-body">Create an account or sign in. Strata does not show a public project list.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <a className="btn btn-primary" href="/register">Register</a>
             <a className="btn btn-secondary" href="/login">Login</a>
@@ -156,7 +122,7 @@ export function DashboardClient({
 
   return (
     <div>
-      <p className="kicker">{authed ? "Dashboard" : "Library"}</p>
+      <p className="kicker">Dashboard</p>
       <h1>{authed ? "Dashboard" : "Projects"}</h1>
       {authed ? (
         <div className="grid-3" style={{ marginBottom: 18 }}>
@@ -165,6 +131,25 @@ export function DashboardClient({
           <div className="card"><div className="card-kicker">Paused</div><div className="stat-number"><CountUp value={counts.paused} /></div></div>
         </div>
       ) : null}
+      <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Whose projects">
+          {([
+            ["mine", "Mine"],
+            ["all", "Everyone"]
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              className="status-tab"
+              aria-selected={scope === value}
+              onClick={() => setScope(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Filter by status">
           {TABS.map((t) => (
@@ -192,29 +177,36 @@ export function DashboardClient({
         <input className="input" style={{ maxWidth: 220 }} placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
-      {error ? <p className="form-error">{error}</p> : null}
-      {notice ? <p className="card-meta" style={{ marginBottom: 12 }}>{notice}</p> : null}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+      {authed && initialUserId ? (
+        <div style={{ marginBottom: 18 }}>
+          <AddRepoForm userId={initialUserId} />
+        </div>
+      ) : null}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
         <span className="card-meta" style={{ marginTop: 0 }}>{visible.length + " project" + (visible.length === 1 ? "" : "s")}</span>
         {authed ? (
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-            <button className="btn btn-secondary" onClick={onAddRepos} disabled={adding}>{adding ? "Adding" : "Add repos"}</button>
+          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <a className="btn btn-secondary" href="/import">Choose repos</a>
             <SyncButton repos={myRepos} />
             <InstallAppButton />
           </span>
         ) : null}
       </div>
       {visible.length === 0 && authed ? (
-        query.trim() ? (
+        query.trim() || status ? (
           <div className="card">
             <div className="card-title">No matching repos</div>
-            <p className="card-body">No repository name matches that search.</p>
+            <p className="card-body">{query.trim() ? "No name, description, or label matches that search." : "No projects with that status."}</p>
           </div>
         ) : (
           <div className="card">
             <div className="card-title">No projects yet</div>
-            <p className="card-body">Add repos to pull your public GitHub repositories in automatically.</p>
-            <p><button className="btn btn-primary" onClick={onAddRepos} disabled={adding}>{adding ? "Adding" : "Add repos"}</button></p>
+            <p className="card-body">
+              {scope === "mine" && projects.some((p) => p.owner_id !== initialUserId)
+                ? "Choose the repos you want to track, or switch to Everyone to see other people's projects."
+                : "Choose the public repos you want to track. Nothing is imported until you pick them."}
+            </p>
+            <p><a className="btn btn-primary" href="/import">Choose repos</a></p>
           </div>
         )
       ) : null}
@@ -224,6 +216,9 @@ export function DashboardClient({
             key={p.id}
             project={p}
             editable={authed && p.owner_id === initialUserId}
+            ownerLabel={p.owner_label}
+            labels={p.labels}
+            lastActivity={repoActivity[p.id] ?? null}
             onStatusChange={(next) => handleStatusChange(p.id, next)}
           />
         ))}

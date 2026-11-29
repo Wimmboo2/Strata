@@ -19,6 +19,7 @@ export function LabelChips({
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [local, setLocal] = useState(labels);
   const { ref, up, measure } = useDropdownFlip<HTMLSpanElement>(340);
 
@@ -45,28 +46,34 @@ export function LabelChips({
     const clean = name.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 30);
     if (!clean || local.includes(clean) || busy) return;
     setBusy(true);
+    setError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("labels").insert({ project_id: projectId, name: clean });
+    const { data, error: insertError } = await supabase.from("labels").insert({ project_id: projectId, name: clean }).select("name");
     setBusy(false);
-    if (!error) {
-      const next = [...local, clean];
-      setLocal(next);
-      setInput("");
-      onChange?.(next);
+    if (insertError || !data?.length) {
+      setError(insertError?.message ? "Could not add that label. " + insertError.message : "Could not add that label.");
+      return;
     }
+    const next = [...local, clean];
+    setLocal(next);
+    setInput("");
+    onChange?.(next);
   }
 
   async function remove(name: string) {
     if (busy) return;
     setBusy(true);
+    setError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("labels").delete().eq("project_id", projectId).eq("name", name);
+    const { data, error: deleteError } = await supabase.from("labels").delete().eq("project_id", projectId).eq("name", name).select("name");
     setBusy(false);
-    if (!error) {
-      const next = local.filter((l) => l !== name);
-      setLocal(next);
-      onChange?.(next);
+    if (deleteError || !data?.length) {
+      setError(deleteError?.message ? "Could not remove that label. " + deleteError.message : "Could not remove that label.");
+      return;
     }
+    const next = local.filter((l) => l !== name);
+    setLocal(next);
+    onChange?.(next);
   }
 
   return (
@@ -122,6 +129,7 @@ export function LabelChips({
           ) : null}
         </span>
       ) : null}
+      {error ? <span className="form-error" role="alert" style={{ flexBasis: "100%" }}>{error}</span> : null}
     </span>
   );
 }

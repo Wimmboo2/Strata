@@ -30,9 +30,10 @@ export function ThemeToggle() {
 
   useEffect(() => {
     const stored = localStorage.getItem("strata-theme");
-    if (stored === "dark" || stored === "light") {
-      setTheme(stored);
-    }
+    const active = stored === "dark" || stored === "light"
+      ? stored
+      : document.documentElement.getAttribute("data-theme");
+    if (active === "dark" || active === "light") setTheme(active);
   }, []);
 
   function toggle() {

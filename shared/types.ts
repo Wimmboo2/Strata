@@ -42,6 +42,7 @@ export interface CommitItem {
   author_login: string | null;
   url: string;
   committed_at: string;
+  source?: string;
 }
 
 export interface PullRequestItem {
@@ -53,6 +54,7 @@ export interface PullRequestItem {
   author_login: string | null;
   url: string;
   updated_at_github: string;
+  source?: string;
 }
 
 export interface IssueItem {
@@ -64,12 +66,23 @@ export interface IssueItem {
   author_login: string | null;
   url: string;
   updated_at_github: string;
+  source?: string;
 }
 
 export type ActivityItem =
   | { kind: "commit"; at: string; data: CommitItem }
   | { kind: "pull_request"; at: string; data: PullRequestItem }
   | { kind: "issue"; at: string; data: IssueItem };
+
+export function toActivityItems(commits: CommitItem[], pulls: PullRequestItem[], issues: IssueItem[]): ActivityItem[] {
+  const items: ActivityItem[] = [
+    ...commits.map((data) => ({ kind: "commit" as const, at: data.committed_at, data })),
+    ...pulls.map((data) => ({ kind: "pull_request" as const, at: data.updated_at_github, data })),
+    ...issues.map((data) => ({ kind: "issue" as const, at: data.updated_at_github, data }))
+  ];
+  items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  return items;
+}
 
 export function parseGithubUsername(profileUrl: string): string | null {
   try {

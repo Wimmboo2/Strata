@@ -2,18 +2,35 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Caprasimo, Figtree } from "next/font/google";
 import { AuthStatus } from "../components/AuthStatus";
+import { PrimaryNav } from "../components/PrimaryNav";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { createServerSupabaseClient } from "../lib/supabase-server";
 
 const caprasimo = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--font-caprasimo", display: "swap" });
 const figtree = Figtree({ weight: ["400", "600", "700"], subsets: ["latin"], variable: "--font-figtree", display: "swap" });
 
+const description = "Track personal projects with status, labels, and live activity from public GitHub repos.";
+
 export const metadata: Metadata = {
-  title: "Strata",
-  description: "Track personal projects with status, labels, and live activity from public GitHub repos."
+  title: {
+    default: "Strata",
+    template: "%s · Strata"
+  },
+  description,
+  openGraph: {
+    title: "Strata",
+    description,
+    siteName: "Strata",
+    type: "website"
+  },
+  twitter: {
+    card: "summary",
+    title: "Strata",
+    description
+  }
 };
 
-const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();`;
+const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let authed = false;
@@ -31,22 +48,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <header className="site-header">
-          <nav className="nav" aria-label="Primary">
-            <a className="nav-brand" href={authed ? "/projects" : "/"}>Strata</a>
-            {authed ? (
-              <a href="/projects">Dashboard</a>
-            ) : (
-              <>
-                <a href="/projects">Projects</a>
-                <a href="/login">Login</a>
-                <a href="/register" className="btn btn-primary">Start tracking</a>
-              </>
-            )}
+          <PrimaryNav authed={authed}>
             <ThemeToggle />
             <AuthStatus />
-          </nav>
+          </PrimaryNav>
         </header>
         <main className="page">{children}</main>
+        <footer className="site-footer">
+          <p className="card-meta" style={{ marginTop: 0 }}>Strata keeps projects on the account that created them.</p>
+          <p style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <a href="/privacy">Privacy</a>
+            <a href="/#how">How it works</a>
+          </p>
+        </footer>
       </body>
     </html>
   );

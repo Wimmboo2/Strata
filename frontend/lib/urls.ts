@@ -31,3 +31,24 @@ export function repoPageUrl(repoFullName: string): string | null {
   if (!isValidRepoFullName(repoFullName)) return null;
   return "https://github.com/" + repoFullName.trim().toLowerCase();
 }
+
+/** Accepts owner/repo or a github.com repo URL. Extra path segments are ignored except .git. */
+export function parseRepoInput(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (isValidRepoFullName(trimmed)) return trimmed.toLowerCase();
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : "https://" + trimmed;
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  if (parsed.hostname.toLowerCase() !== "github.com") return null;
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  if (parts.length < 2) return null;
+  const name = parts[1].replace(/\.git$/i, "");
+  const full = (parts[0] + "/" + name).toLowerCase();
+  return isValidRepoFullName(full) ? full : null;
+}

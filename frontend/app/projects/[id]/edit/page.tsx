@@ -5,6 +5,10 @@ import { createClient } from "../../../../lib/supabase-client";
 import { Select } from "../../../../components/Select";
 import { BackLink } from "../../../../components/BackLink";
 
+function labelNames(value: string) {
+  return value.split(",").map((name) => name.trim()).filter(Boolean);
+}
+
 const STATUS_OPTIONS = [
   { value: "building", label: "building" },
   { value: "finished", label: "finished" },
@@ -17,9 +21,12 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<"building" | "finished" | "paused">("building");
   const [labels, setLabels] = useState("");
+  const [labelDraft, setLabelDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -40,6 +47,16 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
     }
     load();
   }, [params.id]);
+
+  function addLabel() {
+    const clean = labelDraft.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 30);
+    if (!clean || labelNames(labels).includes(clean)) {
+      setLabelDraft("");
+      return;
+    }
+    setLabels([...labelNames(labels), clean].join(", "));
+    setLabelDraft("");
+  }
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
@@ -65,11 +82,13 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
   }
 
   async function onDelete() {
-    if (!confirm("Delete this project?")) return;
+    setDeleting(true);
+    setError(null);
     const supabase = createClient();
-    const { error } = await supabase.from("projects").delete().eq("id", params.id);
-    if (error) {
-      setError(error.message);
+    const { data, error: deleteError } = await supabase.from("projects").delete().eq("id", params.id).select("id");
+    if (deleteError || !data?.length) {
+      setDeleting(false);
+      setError(deleteError?.message ? "Could not delete the project. " + deleteError.message : "Could not delete the project.");
       return;
     }
     router.push("/projects");
@@ -113,10 +132,53 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
               onChange={(next) => setStatus(next as typeof status)}
             />
           </div>
-          <div className="field"><label htmlFor="elabels">Labels</label><input id="elabels" className="input" value={labels} onChange={(e) => setLabels(e.target.value)} placeholder="frontend, side-project" /></div>
-          {error ? <p className="form-error">{error}</p> : null}
-          <button className="btn btn-primary" type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</button>{" "}
-          <button className="btn btn-secondary" type="button" onClick={onDelete}>Delete project</button>
+          <div className="field">
+            <label htmlFor="elabels">Labels</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {labelNames(labels).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="tag tag-neutral chip-btn"
+                  onClick={() => setLabels(labelNames(labels).filter((item) => item !== name).join(", "))}
+                >
+                  {name} {"\u00d7"}
+                </button>
+              ))}
+            </div>
+            <span style={{ display: "flex", gap: 6 }}>
+              <input
+                id="elabels"
+                className="input"
+                value={labelDraft}
+                onChange={(e) => setLabelDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addLabel();
+                  }
+                }}
+                placeholder="Add label"
+              />
+              <button className="btn btn-secondary" type="button" onClick={addLabel}>Add</button>
+            </span>
+          </div>
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button className="btn btn-primary" type="submit" disabled={saving || deleting}>{saving ? "Saving" : "Save"}</button>
+            {confirmingDelete ? null : (
+              <button className="btn btn-secondary" type="button" onClick={() => { setError(null); setConfirmingDelete(true); }}>Delete project</button>
+            )}
+          </div>
+          {confirmingDelete ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
+              <p className="card-body" style={{ margin: 0 }}>This deletes the project, its labels, linked repos, and synced activity. You cannot undo it.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="btn btn-secondary" type="button" onClick={onDelete} disabled={deleting}>{deleting ? "Deleting" : "Delete this project"}</button>
+                <button className="btn btn-ghost" type="button" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Cancel</button>
+              </div>
+            </div>
+          ) : null}
         </form>
       </div>
     </div>

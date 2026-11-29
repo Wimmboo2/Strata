@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { createClient } from "../../../lib/supabase-client";
 import { PENDING_PROFILE_KEY, clearPendingProfile, githubUsernameFromUrl } from "../../../lib/pending-profile";
+import { passwordRuleError } from "../../../lib/password";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +21,11 @@ export default function RegisterPage() {
     const username = githubUsernameFromUrl(githubUrl);
     if (!username) {
       setError("GitHub profile link must look like https://github.com/username");
+      return;
+    }
+    const rule = passwordRuleError(password, confirm);
+    if (rule) {
+      setError(rule);
       return;
     }
     setLoading(true);
@@ -51,7 +56,7 @@ export default function RegisterPage() {
       // the insert never overwrites another user's row (RLS check id = self).
       if (profileError && profileError.code !== "23505") throw profileError;
       clearPendingProfile();
-      router.push("/projects");
+      window.location.assign("/import");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -66,12 +71,14 @@ export default function RegisterPage() {
       <div className="card" style={{ maxWidth: 480 }}>
         <form onSubmit={onSubmit}>
           <div className="field"><label htmlFor="remail">Email</label><input id="remail" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-          <div className="field"><label htmlFor="rpass">Password</label><input id="rpass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+          <div className="field"><label htmlFor="rpass">Password</label><input id="rpass" className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} aria-describedby="rpass-note" /><span id="rpass-note" className="card-meta" style={{ marginTop: 0 }}>At least 8 characters.</span></div>
+          <div className="field"><label htmlFor="rconfirm">Confirm password</label><input id="rconfirm" className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} /></div>
           <div className="field"><label htmlFor="rname">Display name</label><input id="rname" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div>
           <div className="field"><label htmlFor="rgh">GitHub profile link</label><input id="rgh" className="input" placeholder="https://github.com/username" value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} required /></div>
           {error ? <p className="form-error">{error}</p> : null}
           {notice ? <p className="card-meta">{notice}</p> : null}
           <button className="btn btn-primary btn-block btn" type="submit" disabled={loading}>{loading ? "Registering" : "Register"}</button>
+          <p className="card-meta">Already have an account? <a href="/login">Login</a></p>
         </form>
       </div>
     </div>
