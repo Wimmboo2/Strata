@@ -8,6 +8,7 @@ import { ActivityList, type CommitItem, type PullItem, type IssueItem } from "..
 import { CountUp } from "../../../components/CountUp";
 import { relativeTime } from "../../../lib/format";
 import type { ProjectStatus } from "../../../lib/types";
+import { ownerLabel } from "../../../lib/owner-label";
 import Link from "next/link";
 
 function firstName(message: string) {
@@ -46,6 +47,12 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
   if (!project) return <p>Project not found.</p>;
 
   const isOwner = sessionUser?.id === project.owner_id;
+  const { data: ownerProfile } = await supabase
+    .from("profiles")
+    .select("display_name, github_username")
+    .eq("id", project.owner_id)
+    .maybeSingle();
+  const ownerName = ownerLabel(ownerProfile, isOwner);
   const labels = (labelsRes.data ?? []) as { id: string; name: string }[];
   const repos = (reposRes.data ?? []) as { id: string; repo_full_name: string }[];
   const primary = repos[0] ?? null;
@@ -102,6 +109,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
         </h1>
         <StatusPicker projectId={project.id} status={project.status as ProjectStatus} editable={isOwner} />
       </div>
+      <p className="card-meta" style={{ marginTop: 0 }}>{ownerName}</p>
       {project.description ? <p>{project.description}</p> : null}
       <div className="dropdown-wrap">
         <LabelChips projectId={project.id} labels={labels.map((l) => l.name)} editable={isOwner} suggestions={suggestions} />

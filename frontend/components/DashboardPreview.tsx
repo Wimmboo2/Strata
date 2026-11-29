@@ -149,6 +149,7 @@ export function DashboardPreview() {
                 {p.name}
               </div>
               <p className="card-body">{p.description}</p>
+              <div className="card-meta" style={{ marginTop: 8 }}>Yours</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
                 <StatusBadge status={p.status} />
               </div>

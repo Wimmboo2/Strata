@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-client";
 import type { Project, ProjectStatus } from "../lib/types";
+
+type ListedProject = Project & { owner_label: string };
 import { ProjectCard } from "./ProjectCard";
 import { SyncButton } from "./SyncButton";
 import { InstallAppButton } from "./InstallAppButton";
@@ -32,7 +34,7 @@ export function DashboardClient({
   initialAuthed,
   initialUserId
 }: {
-  initialProjects: Project[];
+  initialProjects: ListedProject[];
   initialMyRepos: SyncRepo[];
   initialRepoActivity: Record<string, string>;
   initialAuthed: boolean;
@@ -42,6 +44,7 @@ export function DashboardClient({
   const [projects, setProjects] = useState(initialProjects);
   const [myRepos, setMyRepos] = useState(initialMyRepos);
   const [repoActivity, setRepoActivity] = useState(initialRepoActivity);
+  const [scope, setScope] = useState<"mine" | "all">("mine");
   const [status, setStatus] = useState<ProjectStatus | "">("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
@@ -77,9 +80,14 @@ export function DashboardClient({
     })();
   }, [initialAuthed, initialUserId, router]);
 
+  const scoped = useMemo(
+    () => projects.filter((p) => scope === "all" || p.owner_id === initialUserId),
+    [projects, scope, initialUserId]
+  );
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = projects
+    const filtered = scoped
       .filter((p) => !status || p.status === status)
       .filter((p) => !needle || p.name.toLowerCase().includes(needle));
     const sorted = [...filtered];
@@ -99,15 +107,15 @@ export function DashboardClient({
       }
     });
     return sorted;
-  }, [projects, status, query, sort, repoActivity]);
+  }, [scoped, status, query, sort, repoActivity]);
 
   const counts = useMemo(
     () => ({
-      building: projects.filter((p) => p.status === "building").length,
-      finished: projects.filter((p) => p.status === "finished").length,
-      paused: projects.filter((p) => p.status === "paused").length
+      building: scoped.filter((p) => p.status === "building").length,
+      finished: scoped.filter((p) => p.status === "finished").length,
+      paused: scoped.filter((p) => p.status === "paused").length
     }),
-    [projects]
+    [scoped]
   );
 
   async function onAddRepos() {
@@ -164,6 +172,25 @@ export function DashboardClient({
           <div className="card"><div className="card-kicker">Paused</div><div className="stat-number"><CountUp value={counts.paused} /></div></div>
         </div>
       ) : null}
+      <div style={{ display: "flex", gap: 12, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Whose projects">
+          {([
+            ["mine", "Mine"],
+            ["all", "Everyone"]
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              className="status-tab"
+              aria-selected={scope === value}
+              onClick={() => setScope(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ display: "inline-flex", background: "var(--color-surface)", borderRadius: 999, padding: 4, gap: 2 }} role="tablist" aria-label="Filter by status">
           {TABS.map((t) => (
@@ -204,15 +231,19 @@ export function DashboardClient({
         ) : null}
       </div>
       {visible.length === 0 && authed ? (
-        query.trim() ? (
+        query.trim() || status ? (
           <div className="card">
             <div className="card-title">No matching repos</div>
-            <p className="card-body">No repository name matches that search.</p>
+            <p className="card-body">{query.trim() ? "No repository name matches that search." : "No projects with that status."}</p>
           </div>
         ) : (
           <div className="card">
             <div className="card-title">No projects yet</div>
-            <p className="card-body">Add repos to pull your public GitHub repositories in automatically.</p>
+            <p className="card-body">
+              {scope === "mine" && projects.some((p) => p.owner_id !== initialUserId)
+                ? "Add repos to pull your public GitHub repositories in. Switch to Everyone to see other people's projects."
+                : "Add repos to pull your public GitHub repositories in automatically."}
+            </p>
             <p><button className="btn btn-primary" onClick={onAddRepos} disabled={adding}>{adding ? "Adding" : "Add repos"}</button></p>
           </div>
         )
@@ -223,6 +254,7 @@ export function DashboardClient({
             key={p.id}
             project={p}
             editable={authed && p.owner_id === initialUserId}
+            ownerLabel={p.owner_label}
             onStatusChange={(next) => handleStatusChange(p.id, next)}
           />
         ))}

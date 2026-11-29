@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "../../lib/supabase-server";
 import { DashboardClient } from "../../components/DashboardClient";
+import { ownerLabel } from "../../lib/owner-label";
 import type { Project } from "../../lib/types";
 
 export default async function ProjectsPage() {
@@ -19,12 +20,20 @@ export default async function ProjectsPage() {
     );
   }
 
-  const [projectsRes, reposRes] = await Promise.all([
+  const [projectsRes, reposRes, profilesRes] = await Promise.all([
     supabase.from("projects").select("*").order("updated_at", { ascending: false }),
-    supabase.from("project_repos").select("id,repo_full_name,project_id,pushed_at")
+    supabase.from("project_repos").select("id,repo_full_name,project_id,pushed_at"),
+    supabase.from("profiles").select("id, display_name, github_username")
   ]);
 
   const projects = (projectsRes.data ?? []) as Project[];
+  const profileById = new Map(
+    ((profilesRes.data ?? []) as { id: string; display_name: string | null; github_username: string | null }[]).map((profile) => [profile.id, profile])
+  );
+  const listed = projects.map((project) => ({
+    ...project,
+    owner_label: ownerLabel(profileById.get(project.owner_id), project.owner_id === userId)
+  }));
   const ownIds = new Set(projects.filter((p) => p.owner_id === userId).map((p) => p.id));
   const myRepos = (reposRes.data ?? [])
     .filter((r) => ownIds.has(r.project_id))
@@ -41,7 +50,7 @@ export default async function ProjectsPage() {
 
   return (
     <DashboardClient
-      initialProjects={projects}
+      initialProjects={listed}
       initialMyRepos={myRepos}
       initialRepoActivity={repoActivity}
       initialAuthed={!!userId}
