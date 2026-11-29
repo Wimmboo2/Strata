@@ -108,7 +108,10 @@ a { color: var(--accent-700); }
   opacity: 0.8;
 }
 
-.nav a:not(.nav-brand):not(.btn)[aria-current="page"] { opacity: 1; }
+.nav a:not(.nav-brand):not(.btn)[aria-current="page"] {
+  opacity: 1;
+  font-weight: 700;
+}
 
 .page {
   padding: 26px;
@@ -121,7 +124,7 @@ a { color: var(--accent-700); }
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent-700);
+  color: var(--color-text);
 }
 
 .btn {
@@ -158,6 +161,12 @@ a { color: var(--accent-700); }
   padding: 10px 12px;
 }
 
+.btn-block {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+
 .card {
   background: var(--color-surface);
   border-radius: calc(var(--radius-lg) * 1.15);
@@ -166,10 +175,11 @@ a { color: var(--accent-700); }
 }
 
 .card-kicker {
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--accent-700);
+  color: var(--color-text);
 }
 
 .card-title {
@@ -181,8 +191,8 @@ a { color: var(--accent-700); }
 .card-title a { text-decoration: none; }
 .card-title a:hover { color: var(--accent-600); }
 
-.card-body { font-size: 13px; opacity: 0.8; }
-.card-meta { font-size: 13px; opacity: 0.7; margin-top: 10px; }
+.card-body { font-size: 13px; opacity: 0.92; }
+.card-meta { font-size: 13px; opacity: 0.85; margin-top: 10px; }
 
 .tag {
   border: none;
@@ -198,7 +208,7 @@ a { color: var(--accent-700); }
 .tag-neutral { background: var(--neutral-200); color: var(--color-text); }
 
 .field { display: grid; gap: 8px; margin-bottom: 14px; }
-.field label { font-size: 12px; opacity: 0.7; }
+.field label { font-size: 12px; font-weight: 600; opacity: 0.9; }
 
 .input {
   background: var(--color-surface);
@@ -265,6 +275,11 @@ select.input { border-radius: 999px; }
   grid-template-columns: 1fr;
   gap: 13px;
   padding: 18px 0;
+}
+
+.feature-row p,
+.tint-patch p {
+  max-width: none;
 }
 
 .grid-2,

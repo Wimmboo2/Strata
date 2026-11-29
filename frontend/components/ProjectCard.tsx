@@ -30,7 +30,8 @@ export function ProjectCard({
   }
 
   function onCardKey(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key === "Enter" && e.target === e.currentTarget) {
+    if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+      e.preventDefault();
       router.push("/projects/" + project.id);
     }
   }

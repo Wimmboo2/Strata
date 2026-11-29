@@ -5,6 +5,10 @@ import { createClient } from "../../../../lib/supabase-client";
 import { Select } from "../../../../components/Select";
 import { BackLink } from "../../../../components/BackLink";
 
+function labelNames(value: string) {
+  return value.split(",").map((name) => name.trim()).filter(Boolean);
+}
+
 const STATUS_OPTIONS = [
   { value: "building", label: "building" },
   { value: "finished", label: "finished" },
@@ -17,6 +21,7 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<"building" | "finished" | "paused">("building");
   const [labels, setLabels] = useState("");
+  const [labelDraft, setLabelDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,6 +47,16 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
     }
     load();
   }, [params.id]);
+
+  function addLabel() {
+    const clean = labelDraft.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 30);
+    if (!clean || labelNames(labels).includes(clean)) {
+      setLabelDraft("");
+      return;
+    }
+    setLabels([...labelNames(labels), clean].join(", "));
+    setLabelDraft("");
+  }
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
@@ -117,7 +132,37 @@ export default function EditProjectPage({ params }: { params: { id: string } }) 
               onChange={(next) => setStatus(next as typeof status)}
             />
           </div>
-          <div className="field"><label htmlFor="elabels">Labels</label><input id="elabels" className="input" value={labels} onChange={(e) => setLabels(e.target.value)} placeholder="frontend, side-project" /></div>
+          <div className="field">
+            <label htmlFor="elabels">Labels</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {labelNames(labels).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="tag tag-neutral chip-btn"
+                  onClick={() => setLabels(labelNames(labels).filter((item) => item !== name).join(", "))}
+                >
+                  {name} {"\u00d7"}
+                </button>
+              ))}
+            </div>
+            <span style={{ display: "flex", gap: 6 }}>
+              <input
+                id="elabels"
+                className="input"
+                value={labelDraft}
+                onChange={(e) => setLabelDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addLabel();
+                  }
+                }}
+                placeholder="Add label"
+              />
+              <button className="btn btn-secondary" type="button" onClick={addLabel}>Add</button>
+            </span>
+          </div>
           {error ? <p className="form-error" role="alert">{error}</p> : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button className="btn btn-primary" type="submit" disabled={saving || deleting}>{saving ? "Saving" : "Save"}</button>

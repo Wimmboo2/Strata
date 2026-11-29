@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Caprasimo, Figtree } from "next/font/google";
 import { AuthStatus } from "../components/AuthStatus";
+import { PrimaryNav } from "../components/PrimaryNav";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { createServerSupabaseClient } from "../lib/supabase-server";
 
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
   }
 };
 
-const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();`;
+const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let authed = false;
@@ -47,23 +48,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <header className="site-header">
-          <nav className="nav" aria-label="Primary">
-            <a className="nav-brand" href={authed ? "/projects" : "/"}>Strata</a>
-            {authed ? (
-              <>
-                <a href="/projects">Dashboard</a>
-                <a href="/settings">Settings</a>
-              </>
-            ) : (
-              <>
-                <a href="/#dashboard">See the dashboard</a>
-                <a href="/login">Login</a>
-                <a href="/register" className="btn btn-primary">Start tracking</a>
-              </>
-            )}
+          <PrimaryNav authed={authed}>
             <ThemeToggle />
             <AuthStatus />
-          </nav>
+          </PrimaryNav>
         </header>
         <main className="page">{children}</main>
         <footer className="site-footer">

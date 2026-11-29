@@ -42,7 +42,6 @@ export default function Home() {
       <div className="tint-patch" style={{ marginTop: 35 }}>
         <h2>Start with one project</h2>
         <p>Register with email and your GitHub profile link, then link a public repo.</p>
-        <p><a className="btn btn-primary" href="/register">Start tracking</a></p>
       </div>
     </div>
   );
