@@ -54,7 +54,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
     supabase.from("projects").select("*").eq("id", params.id).single(),
     supabase.auth.getUser(),
     supabase.from("labels").select("*").eq("project_id", params.id),
-    supabase.from("project_repos").select("*").eq("project_id", params.id)
+    supabase.from("project_repos").select("*").eq("project_id", params.id).order("created_at", { ascending: true })
   ]);
 
   const project = projectRes.data;
@@ -144,15 +144,16 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
         <BackLink />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ margin: 0 }}>
-          {primary && primaryHref ? (
-            <a href={primaryHref} style={{ textDecoration: "none" }}>{primary.repo_full_name}</a>
-          ) : primary ? (
-            <span>{primary.repo_full_name}</span>
-          ) : (
-            project.name
-          )}
-        </h1>
+        <div>
+          <h1 style={{ margin: 0 }}>{project.name}</h1>
+          {primary ? (
+            <p className="card-meta" style={{ marginTop: 4 }}>
+              Primary repo{" "}
+              {primaryHref ? <a href={primaryHref}>{primary.repo_full_name}</a> : primary.repo_full_name}
+              {repos.length > 1 ? " · " + (repos.length - 1) + " more" : ""}
+            </p>
+          ) : null}
+        </div>
         <span className="card-status-row" style={{ marginTop: 0 }}>
           <StatusPicker projectId={project.id} status={project.status as ProjectStatus} editable={isOwner} />
           <span className="tag tag-neutral">{ownerName}</span>
