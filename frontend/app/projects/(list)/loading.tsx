@@ -1,4 +1,24 @@
-export default function Loading() {
+import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { SignInPrompt } from "../../../components/SignInPrompt";
+
+export default async function Loading() {
+  let authed = false;
+  try {
+    const supabase = createServerSupabaseClient();
+    const { data } = await supabase.auth.getUser();
+    authed = !!data.user;
+  } catch {
+    authed = false;
+  }
+  if (!authed) {
+    return (
+      <SignInPrompt
+        heading="Sign in to see projects"
+        title="Your projects are private"
+        body="Create an account or sign in. Strata does not show a public project list."
+      />
+    );
+  }
   return (
     <div>
       <div className="skeleton skeleton-line" style={{ width: 120, height: 13, marginBottom: 16 }} />
