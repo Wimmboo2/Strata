@@ -47,6 +47,8 @@ The site is at [http://localhost:3000](http://localhost:3000). The backend liste
 
 `npm run build` in `frontend` succeeds before the env files exist. Pages that need the database then show a setup message until `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set.
 
+Next.js is on 14.2.35, the patched release for this major version. Some later security advisories are fixed only in Next 15 or 16.
+
 ## Sync
 
 Sync runs on the backend, not in the browser, and only for public repos on your own projects. The first request after the backend has been idle can take about a minute while the service wakes up. The Sync button says so and tries again.
