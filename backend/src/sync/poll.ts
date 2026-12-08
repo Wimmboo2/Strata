@@ -1,6 +1,8 @@
 import "dotenv/config";
 import { getAdminClient } from "../lib/supabase-admin";
+import { isValidRepoFullName, normalizeRepoFullName } from "../lib/urls";
 import { syncRepo, type ProjectRepoRow } from "./repo-sync";
+import { repoVisibility, tokenForOwner } from "./token";
 
 /**
  * Cron-driven poll across every tracked repo. Kept separate from the
@@ -11,8 +13,13 @@ export async function runPoll() {
   const { data, error } = await supabase.from("project_repos").select("id,repo_full_name");
   if (error) throw error;
   for (const repo of (data ?? []) as ProjectRepoRow[]) {
+    if (!isValidRepoFullName(repo.repo_full_name)) continue;
     try {
-      await syncRepo(repo);
+      const [owner, name] = normalizeRepoFullName(repo.repo_full_name).split("/");
+      const token = await tokenForOwner(owner);
+      const visibility = await repoVisibility(owner, name, token);
+      if (visibility !== "public") continue;
+      await syncRepo(repo, token);
     } catch (err) {
       console.error(`Sync failed for ${repo.repo_full_name}`, err);
     }

@@ -196,7 +196,7 @@ app.get(
       res.status(400).json({ error: "invalid parameters" });
       return;
     }
-    if (setupAction !== "" && setupAction !== "install") {
+    if (setupAction !== "" && setupAction !== "install" && setupAction !== "update") {
       res.status(400).json({ error: "unsupported setup action" });
       return;
     }
@@ -299,6 +299,7 @@ app.get(
       repos: job.repos,
       synced: job.synced,
       skipped: job.skipped,
+      failed: job.failed,
       error: job.error
     });
   })

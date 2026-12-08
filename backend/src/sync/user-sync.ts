@@ -15,6 +15,7 @@ export interface SyncJob {
   repos: number;
   synced: number;
   skipped: number;
+  failed: number;
   error: string | null;
 }
 
@@ -99,6 +100,7 @@ async function runJob(job: SyncJob, requestedIds: string[] | null): Promise<void
         await syncRepo(repo, token);
         job.synced += 1;
       } catch (err) {
+        job.failed += 1;
         console.error(`Sync failed for ${repo.repo_full_name}`, err);
       }
     }
@@ -132,6 +134,7 @@ export function startUserSync(userId: string, requestedIds: string[] | null): Sy
     repos: 0,
     synced: 0,
     skipped: 0,
+    failed: 0,
     error: null
   };
   jobs.set(job.id, job);

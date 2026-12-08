@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DashboardPreview } from "../components/DashboardPreview";
 
 export default function Home() {
@@ -8,8 +9,8 @@ export default function Home() {
         <span style={{ display: "block" }}>on one warm shelf.</span>
       </h1>
       <p>Strata tracks status, labels, and live activity from public GitHub repos in one calm place.</p>
-      <p>
-        <a className="btn btn-primary" href="/register">Start tracking</a>{" "}
+      <p style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <Link className="btn btn-primary" href="/register">Start tracking</Link>
         <a className="btn btn-secondary" href="#dashboard">See the dashboard</a>
       </p>
       <section id="dashboard" aria-labelledby="dashboard-heading" style={{ marginTop: 35 }}>

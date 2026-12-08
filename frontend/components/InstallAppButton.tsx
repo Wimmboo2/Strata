@@ -35,6 +35,8 @@ export function InstallAppButton() {
     let cancelled = false;
 
     async function check() {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
       try {
         const supabase = createClient();
         const {
@@ -46,7 +48,8 @@ export function InstallAppButton() {
           return;
         }
         const res = await fetch("/api/backend/github/install/status", {
-          headers: { Authorization: "Bearer " + token }
+          headers: { Authorization: "Bearer " + token },
+          signal: controller.signal
         });
         if (!res.ok) {
           // Cannot confirm either way: keep the button so the user can
@@ -69,6 +72,8 @@ export function InstallAppButton() {
         else setState("disabled");
       } catch {
         if (!cancelled) setState("disabled");
+      } finally {
+        clearTimeout(timer);
       }
     }
 
@@ -124,6 +129,7 @@ export function InstallAppButton() {
   return (
     <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
       <button
+        type="button"
         className="btn btn-secondary"
         onClick={onClick}
         disabled={busy || state === "checking"}
@@ -132,7 +138,6 @@ export function InstallAppButton() {
             ? "The GitHub App is installed but does not cover every repo yet"
             : "Link the GitHub App for instant updates"
         }
-        style={{ display: "inline-flex", gap: 8, alignItems: "center" }}
       >
         {busy ? "Opening GitHub" : "Enable instant updates"}
       </button>
@@ -141,7 +146,7 @@ export function InstallAppButton() {
           Covers {covered} of {total} repos
         </span>
       ) : null}
-      {error ? <span className="form-error">{error}</span> : null}
+      {error ? <span className="form-error" role="alert">{error}</span> : null}
     </span>
   );
 }

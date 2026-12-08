@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { createServerSupabaseClient, getServerProject, getServerUser } from "../../../lib/supabase-server";
 import { StatusPicker } from "../../../components/StatusPicker";
 import { LabelChips } from "../../../components/LabelChips";
 import { SyncButton } from "../../../components/SyncButton";
@@ -22,9 +22,9 @@ import Link from "next/link";
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const supabase = createServerSupabaseClient();
   if (!supabase) return { title: "Setup" };
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) return { title: "Sign in" };
-  const { data: project } = await supabase.from("projects").select("name").eq("id", params.id).maybeSingle();
+  const user = await getServerUser();
+  if (!user) return { title: "Sign in" };
+  const project = await getServerProject(params.id);
   if (!project) notFound();
   return { title: project.name };
 }
@@ -50,15 +50,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
   const supabase = createServerSupabaseClient();
   if (!supabase) return <MissingConfig />;
 
-  const [projectRes, userRes, labelsRes, reposRes] = await Promise.all([
-    supabase.from("projects").select("*").eq("id", params.id).single(),
-    supabase.auth.getUser(),
-    supabase.from("labels").select("*").eq("project_id", params.id),
-    supabase.from("project_repos").select("*").eq("project_id", params.id).order("created_at", { ascending: true })
-  ]);
-
-  const project = projectRes.data;
-  const sessionUser = userRes.data.user ?? null;
+  const sessionUser = await getServerUser();
 
   if (!sessionUser) {
     return (
@@ -70,15 +62,15 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
     );
   }
 
+  const [project, labelsRes, reposRes] = await Promise.all([
+    getServerProject(params.id),
+    supabase.from("labels").select("*").eq("project_id", params.id),
+    supabase.from("project_repos").select("*").eq("project_id", params.id).order("created_at", { ascending: true })
+  ]);
+
   if (!project) notFound();
 
-  const isOwner = sessionUser?.id === project.owner_id;
-  const { data: ownerProfile } = await supabase
-    .from("profiles")
-    .select("display_name, github_username")
-    .eq("id", project.owner_id)
-    .maybeSingle();
-  const ownerName = ownerLabel(ownerProfile, isOwner);
+  const isOwner = sessionUser.id === project.owner_id;
   const labels = (labelsRes.data ?? []) as { id: string; name: string }[];
   const repos = (reposRes.data ?? []) as { id: string; repo_full_name: string }[];
   const primary = repos[0] ?? null;
@@ -97,20 +89,52 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
   let openIssues = 0;
   let closedIssues = 0;
 
-  if (repoIds.length > 0) {
-    const listLimit = 100;
-    const [cRes, pRes, iRes, cCount, pCount, iCount, openP, mergedP, openI, closedI] = await Promise.all([
-      supabase.from("commits").select("*").in("project_repo_id", repoIds).order("committed_at", { ascending: false }).limit(listLimit),
-      supabase.from("pull_requests").select("*").in("project_repo_id", repoIds).order("updated_at_github", { ascending: false }).limit(listLimit),
-      supabase.from("issues").select("*").in("project_repo_id", repoIds).order("updated_at_github", { ascending: false }).limit(listLimit),
-      exactCount(supabase, "commits", repoIds),
-      exactCount(supabase, "pull_requests", repoIds),
-      exactCount(supabase, "issues", repoIds),
-      exactCount(supabase, "pull_requests", repoIds, "state", "open"),
-      exactCount(supabase, "pull_requests", repoIds, "state", "merged"),
-      exactCount(supabase, "issues", repoIds, "state", "open"),
-      exactCount(supabase, "issues", repoIds, "state", "closed")
-    ]);
+  const ownerProfilePromise = supabase
+    .from("profiles")
+    .select("display_name, github_username")
+    .eq("id", project.owner_id)
+    .maybeSingle();
+
+  const suggestionsPromise = isOwner
+    ? supabase
+        .from("projects")
+        .select("id")
+        .eq("owner_id", sessionUser.id)
+        .then(async ({ data: ownProjects }) => {
+          const ownIds = (ownProjects ?? []).map((p) => p.id);
+          if (ownIds.length === 0) return [] as string[];
+          const { data: ownLabels } = await supabase.from("labels").select("name").in("project_id", ownIds);
+          return Array.from(new Set((ownLabels ?? []).map((l) => l.name as string))).sort();
+        })
+    : Promise.resolve([] as string[]);
+
+  const activityPromise =
+    repoIds.length > 0
+      ? Promise.all([
+          supabase.from("commits").select("*").in("project_repo_id", repoIds).order("committed_at", { ascending: false }).limit(100),
+          supabase.from("pull_requests").select("*").in("project_repo_id", repoIds).order("updated_at_github", { ascending: false }).limit(100),
+          supabase.from("issues").select("*").in("project_repo_id", repoIds).order("updated_at_github", { ascending: false }).limit(100),
+          exactCount(supabase, "commits", repoIds),
+          exactCount(supabase, "pull_requests", repoIds),
+          exactCount(supabase, "issues", repoIds),
+          exactCount(supabase, "pull_requests", repoIds, "state", "open"),
+          exactCount(supabase, "pull_requests", repoIds, "state", "merged"),
+          exactCount(supabase, "issues", repoIds, "state", "open"),
+          exactCount(supabase, "issues", repoIds, "state", "closed")
+        ])
+      : Promise.resolve(null);
+
+  const [ownerProfileRes, fetchedSuggestions, activityRes] = await Promise.all([
+    ownerProfilePromise,
+    suggestionsPromise,
+    activityPromise
+  ]);
+
+  const ownerName = ownerLabel(ownerProfileRes.data, isOwner);
+  suggestions = fetchedSuggestions;
+
+  if (activityRes) {
+    const [cRes, pRes, iRes, cCount, pCount, iCount, openP, mergedP, openI, closedI] = activityRes;
     commits = (cRes.data ?? []) as CommitItem[];
     pulls = (pRes.data ?? []) as PullRequestItem[];
     issues = (iRes.data ?? []) as IssueItem[];
@@ -121,15 +145,6 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
     mergedPulls = mergedP;
     openIssues = openI;
     closedIssues = closedI;
-  }
-
-  if (isOwner && sessionUser) {
-    const { data: ownProjects } = await supabase.from("projects").select("id").eq("owner_id", sessionUser.id);
-    const ownIds = (ownProjects ?? []).map((p) => p.id);
-    if (ownIds.length > 0) {
-      const { data: ownLabels } = await supabase.from("labels").select("name").in("project_id", ownIds);
-      suggestions = Array.from(new Set((ownLabels ?? []).map((l) => l.name as string))).sort();
-    }
   }
 
   const latestCommit = commits[0] ?? null;
@@ -147,9 +162,15 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
         <div>
           <h1 style={{ margin: 0 }}>{project.name}</h1>
           {primary ? (
-            <p className="card-meta" style={{ marginTop: 4 }}>
+            <p className="card-meta" style={{ margin: "4px 0 0" }}>
               Primary repo{" "}
-              {primaryHref ? <a href={primaryHref}>{primary.repo_full_name}</a> : primary.repo_full_name}
+              {primaryHref ? (
+                <a href={primaryHref} rel="noopener noreferrer">
+                  {primary.repo_full_name}
+                </a>
+              ) : (
+                primary.repo_full_name
+              )}
               {repos.length > 1 ? " · " + (repos.length - 1) + " more" : ""}
             </p>
           ) : null}
@@ -159,8 +180,8 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
           <span className="tag tag-neutral">{ownerName}</span>
         </span>
       </div>
-      {project.description ? <p>{project.description}</p> : null}
-      <div className="dropdown-wrap">
+      {project.description ? <p style={{ margin: 0 }}>{project.description}</p> : null}
+      <div>
         <LabelChips projectId={project.id} labels={labels.map((l) => l.name)} editable={isOwner} suggestions={suggestions} />
       </div>
       {isOwner ? (
@@ -169,10 +190,10 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
           {repos.length > 0 ? <SyncButton repos={repos} /> : null}
         </div>
       ) : null}
-      {isOwner && sessionUser ? (
+      {isOwner ? (
         <section style={{ display: "grid", gap: 12 }}>
           <h2 style={{ margin: 0 }}>Repositories</h2>
-          {repos.length === 0 ? <p className="card-body">No repo linked. This project stays until you delete it.</p> : null}
+          {repos.length === 0 ? <p className="card-body" style={{ margin: 0 }}>No repo linked. This project stays until you delete it.</p> : null}
           {repos.map((repo) => (
             <div key={repo.id} className="card-lite" style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
               <span>{repo.repo_full_name}</span>
@@ -190,7 +211,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
           {latestCommit ? (
             <>
               <p className="card-body" style={{ margin: 0 }}>{firstName(latestCommit.message)}</p>
-              <div className="card-meta">{(latestCommit.author_login ?? "unknown author") + ", " + relativeTime(latestCommit.committed_at)}</div>
+              <div className="card-meta" suppressHydrationWarning>{(latestCommit.author_login ?? "unknown author") + ", " + relativeTime(latestCommit.committed_at)}</div>
             </>
           ) : (
             <p className="card-body" style={{ margin: 0 }}>{repos.length === 0 ? "No repo linked yet." : "Nothing synced yet. Press Sync."}</p>
@@ -211,14 +232,14 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
       </div>
 
       {hasUnverified ? (
-        <p className="card-meta">Unverified means that row was saved without Sync or a GitHub webhook, so it has not been checked against GitHub.</p>
+        <p className="card-meta" style={{ margin: 0 }}>Unverified means that row was saved without Sync or a GitHub webhook, so it has not been checked against GitHub.</p>
       ) : null}
 
       {activity.length > 0 ? (
         <section style={{ display: "grid", gap: 12 }}>
           <h2 style={{ margin: 0 }}>Recent</h2>
           {commitCount + pullCount + issueCount > activity.length ? (
-            <p className="card-meta" style={{ marginTop: 0 }}>Showing the latest synced rows.</p>
+            <p className="card-meta" style={{ margin: 0 }}>Showing the latest synced rows.</p>
           ) : null}
           <ActivityTimeline items={activity} />
         </section>
@@ -226,9 +247,9 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
 
       <section style={{ display: "grid", gap: 12 }}>
         <h2 style={{ margin: 0 }}>Commits</h2>
-        {commitCount > commits.length ? <p className="card-meta" style={{ marginTop: 0 }}>Showing the latest {commits.length}.</p> : null}
+        {commitCount > commits.length ? <p className="card-meta" style={{ margin: 0 }}>Showing the latest {commits.length}.</p> : null}
         {commits.length === 0 ? (
-          <p className="card-body">No commits synced yet.</p>
+          <p className="card-body" style={{ margin: 0 }}>No commits synced yet.</p>
         ) : (
           <ActivityList kind="commit" items={commits} />
         )}
@@ -236,9 +257,9 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
 
       <section style={{ display: "grid", gap: 12 }}>
         <h2 style={{ margin: 0 }}>Pull requests</h2>
-        {pullCount > pulls.length ? <p className="card-meta" style={{ marginTop: 0 }}>Showing the latest {pulls.length}.</p> : null}
+        {pullCount > pulls.length ? <p className="card-meta" style={{ margin: 0 }}>Showing the latest {pulls.length}.</p> : null}
         {pulls.length === 0 ? (
-          <p className="card-body">No pull requests synced yet.</p>
+          <p className="card-body" style={{ margin: 0 }}>No pull requests synced yet.</p>
         ) : (
           <ActivityList kind="pr" items={pulls} />
         )}
@@ -246,9 +267,9 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
 
       <section style={{ display: "grid", gap: 12 }}>
         <h2 style={{ margin: 0 }}>Issues</h2>
-        {issueCount > issues.length ? <p className="card-meta" style={{ marginTop: 0 }}>Showing the latest {issues.length}.</p> : null}
+        {issueCount > issues.length ? <p className="card-meta" style={{ margin: 0 }}>Showing the latest {issues.length}.</p> : null}
         {issues.length === 0 ? (
-          <p className="card-body">No issues synced yet.</p>
+          <p className="card-body" style={{ margin: 0 }}>No issues synced yet.</p>
         ) : (
           <ActivityList kind="issue" items={issues} />
         )}

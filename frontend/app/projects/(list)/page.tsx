@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { createServerSupabaseClient, getServerUser } from "../../../lib/supabase-server";
 import { DashboardClient } from "../../../components/DashboardClient";
 import { ownerLabel } from "../../../lib/owner-label";
 import { MissingConfig } from "../../../components/MissingConfig";
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 export default async function ProjectsPage() {
   const supabase = createServerSupabaseClient();
   if (!supabase) return <MissingConfig />;
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id ?? null;
+  const user = await getServerUser();
+  const userId = user?.id ?? null;
 
   if (!userId) {
     return (
@@ -70,8 +70,11 @@ export default async function ProjectsPage() {
   for (const r of reposRes.data ?? []) {
     const pushed = r.pushed_at as string | null;
     if (!pushed) continue;
+    const pushedMs = Date.parse(pushed);
+    if (Number.isNaN(pushedMs)) continue;
     const current = repoActivity[r.project_id];
-    if (!current || pushed > current) repoActivity[r.project_id] = pushed;
+    const currentMs = current ? Date.parse(current) : Number.NEGATIVE_INFINITY;
+    if (!current || pushedMs > currentMs) repoActivity[r.project_id] = pushed;
   }
 
   return (

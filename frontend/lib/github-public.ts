@@ -57,10 +57,26 @@ async function githubError(res: Response): Promise<GithubRequestError> {
 }
 
 const GH_HEADERS = { Accept: "application/vnd.github+json" };
+const GH_TIMEOUT_MS = 15_000;
+
+async function fetchGithub(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { headers: GH_HEADERS, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new GithubRequestError("GitHub took too long to respond. Check your connection and try again.", false);
+    }
+    throw new GithubRequestError("Could not reach GitHub. Check your connection and try again.", false);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function fetchPublicRepoPage(username: string, page: number): Promise<{ repos: PublicRepo[]; nextPage: number | null }> {
   const url = "https://api.github.com/users/" + encodeURIComponent(username) + "/repos?per_page=30&sort=updated&page=" + page;
-  const res = await fetch(url, { headers: GH_HEADERS });
+  const res = await fetchGithub(url);
   if (!res.ok) throw await githubError(res);
   const data = (await res.json()) as unknown;
   if (!Array.isArray(data)) throw new GithubRequestError("GitHub returned an unexpected repo list.", false);
@@ -72,7 +88,7 @@ export async function fetchPublicRepo(fullName: string): Promise<PublicRepo> {
   if (!isValidRepoFullName(fullName)) {
     throw new GithubRequestError("Use a GitHub repo link, like https://github.com/owner/repo.", false);
   }
-  const res = await fetch("https://api.github.com/repos/" + fullName, { headers: GH_HEADERS });
+  const res = await fetchGithub("https://api.github.com/repos/" + fullName);
   if (res.status === 404) throw new GithubRequestError("GitHub could not find that repo.", false);
   if (!res.ok) throw await githubError(res);
   const repo = asRepo(await res.json());

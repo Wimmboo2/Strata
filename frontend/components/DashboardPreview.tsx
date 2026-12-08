@@ -82,18 +82,22 @@ export function DashboardPreview() {
       return (p.name + " " + p.description + " " + p.labels.join(" ")).toLowerCase().includes(needle);
     });
     const sorted = [...filtered];
+    const toMs = (iso: string) => {
+      const ms = Date.parse(iso);
+      return Number.isNaN(ms) ? 0 : ms;
+    };
     sorted.sort((a, b) => {
       switch (sort) {
         case "created":
-          return b.created_at.localeCompare(a.created_at);
+          return toMs(b.created_at) - toMs(a.created_at);
         case "oldest":
-          return a.created_at.localeCompare(b.created_at);
+          return toMs(a.created_at) - toMs(b.created_at);
         case "name":
-          return a.name.localeCompare(b.name);
+          return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
         case "name_desc":
-          return b.name.localeCompare(a.name);
+          return b.name.localeCompare(a.name, undefined, { sensitivity: "base" });
         default:
-          return b.updated_at.localeCompare(a.updated_at);
+          return toMs(b.updated_at) - toMs(a.updated_at);
       }
     });
     return sorted;
@@ -139,7 +143,7 @@ export function DashboardPreview() {
         <input className="input toolbar-search" placeholder="Find a repo" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a repo" />
         <SortDropdown value={sort} options={SORTS} onChange={setSort} ariaLabel="Sort projects" />
       </div>
-      <div style={{ marginBottom: 12, display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap" }}>
         <span className="card-meta" style={{ marginTop: 0 }}>Sample projects. Nothing here is on an account.</span>
         <span className="card-meta" style={{ marginTop: 0 }}>
           {visible.length + " project" + (visible.length === 1 ? "" : "s")}
@@ -154,18 +158,20 @@ export function DashboardPreview() {
         <div className="preview-grid">
           {visible.map((p) => (
             <div key={p.id} className="card">
-              <div className="card-title" style={{ marginTop: 0 }}>
+              <div className="card-title">
                 {p.name}
               </div>
               <p className="card-body">{p.description}</p>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+              <div className="card-labels">
                 {p.labels.map((name) => (
                   <span key={name} className="tag tag-neutral">{name}</span>
                 ))}
               </div>
               <div className="card-status-row">
                 <StatusBadge status={p.status} />
-                <span className="card-meta" style={{ marginTop: 0 }}>Pushed {relativeTime(p.updated_at)}</span>
+                <span className="card-meta" style={{ marginTop: 0 }} suppressHydrationWarning>
+                  Pushed {relativeTime(p.updated_at)}
+                </span>
               </div>
             </div>
           ))}

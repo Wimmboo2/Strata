@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "../../../lib/supabase-client";
 import { clearPendingProfile, githubUsernameFromUrl, readPendingProfile } from "../../../lib/pending-profile";
 
@@ -46,7 +47,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (signInError) throw signInError;
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Sign in succeeded but no user was returned");
@@ -78,7 +79,7 @@ export default function LoginPage() {
       if (!user) throw new Error("You are no longer signed in");
       const { error: insertError } = await supabase.from("profiles").insert({
         id: user.id,
-        display_name: displayName || null,
+        display_name: displayName.trim() || null,
         github_profile_url: githubUrl.trim(),
         github_username: username
       });
@@ -102,16 +103,16 @@ export default function LoginPage() {
           <form onSubmit={onSubmit}>
             <div className="field"><label htmlFor="lemail">Email</label><input id="lemail" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
             <div className="field"><label htmlFor="lpass">Password</label><input id="lpass" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-            {error ? <p className="form-error">{error}</p> : null}
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
             <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Logging in" : "Login"}</button>
-            <p className="card-meta">No account yet? <a href="/register">Register</a></p>
+            <p className="card-meta">No account yet? <Link href="/register">Register</Link></p>
           </form>
         ) : (
           <form onSubmit={onSetupSubmit}>
             <p className="card-body">Your account has no profile yet. Add your details once to finish setup.</p>
             <div className="field"><label htmlFor="sname">Display name</label><input id="sname" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div>
             <div className="field"><label htmlFor="sgh">GitHub profile link</label><input id="sgh" className="input" placeholder="https://github.com/username" value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} required /></div>
-            {error ? <p className="form-error">{error}</p> : null}
+            {error ? <p className="form-error" role="alert">{error}</p> : null}
             <button className="btn btn-primary" type="submit" disabled={loading}>{loading ? "Saving" : "Finish setup"}</button>
           </form>
         )}

@@ -1,11 +1,16 @@
 export const PENDING_PROFILE_KEY = "strata-pending-profile";
 
+const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+
 export function githubUsernameFromUrl(input: string): string | null {
   try {
     const u = new URL(input.trim());
-    if (u.hostname !== "github.com") return null;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase();
+    if (host !== "github.com" && host !== "www.github.com") return null;
     const parts = u.pathname.split("/").filter(Boolean);
-    return parts.length === 1 ? parts[0] : null;
+    if (parts.length !== 1) return null;
+    return GITHUB_USERNAME_RE.test(parts[0]) ? parts[0] : null;
   } catch {
     return null;
   }

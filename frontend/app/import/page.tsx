@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { createServerSupabaseClient } from "../../lib/supabase-server";
+import { createServerSupabaseClient, getServerProfile, getServerUser } from "../../lib/supabase-server";
 import { AddRepoForm } from "../../components/AddRepoForm";
 import { RepoPicker } from "../../components/RepoPicker";
+import { SignInPrompt } from "../../components/SignInPrompt";
 import { MissingConfig } from "../../components/MissingConfig";
 
 export const metadata: Metadata = {
@@ -11,27 +12,21 @@ export const metadata: Metadata = {
 export default async function ImportPage() {
   const supabase = createServerSupabaseClient();
   if (!supabase) return <MissingConfig />;
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData.user?.id ?? null;
+  const user = await getServerUser();
+  const userId = user?.id ?? null;
 
   if (!userId) {
     return (
-      <div>
-        <h1>Sign in to choose repos</h1>
-        <div className="card">
-          <div className="card-title">Your repos stay on your account</div>
-          <p className="card-body">Create an account or sign in before choosing which GitHub repos to track.</p>
-          <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-primary" href="/register">Register</a>
-            <a className="btn btn-secondary" href="/login">Login</a>
-          </p>
-        </div>
-      </div>
+      <SignInPrompt
+        heading="Sign in to choose repos"
+        title="Your repos stay on your account"
+        body="Create an account or sign in before choosing which GitHub repos to track."
+      />
     );
   }
 
-  const { data: profile } = await supabase.from("profiles").select("github_username").eq("id", userId).maybeSingle();
-  const username = (profile?.github_username as string | null) ?? null;
+  const profile = await getServerProfile(userId);
+  const username = profile?.github_username ?? null;
 
   return (
     <div>

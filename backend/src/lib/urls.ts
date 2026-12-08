@@ -4,7 +4,11 @@ const GITHUB_SHA_RE = /^[0-9a-f]{5,64}$/i;
 /** True only for strings shaped like `owner/repo` with safe characters. */
 export function isValidRepoFullName(value: unknown): value is string {
   if (typeof value !== "string") return false;
-  return REPO_FULL_NAME_RE.test(value.trim().toLowerCase());
+  const normalized = value.trim().toLowerCase();
+  if (!REPO_FULL_NAME_RE.test(normalized)) return false;
+  const [owner, repo] = normalized.split("/");
+  if (owner === "." || owner === ".." || repo === "." || repo === "..") return false;
+  return true;
 }
 
 /** Lowercased canonical form. Only call after isValidRepoFullName. */

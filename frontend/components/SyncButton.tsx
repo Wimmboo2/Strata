@@ -186,6 +186,10 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
         goOffline();
         return;
       }
+      if (statusRes.status === 401) {
+        fail("Sign in again to sync");
+        return;
+      }
       if (statusRes.status === 404) {
         // The job is unknown, which happens when the backend restarted
         // mid-run. Whatever it managed to write is still there.
@@ -200,13 +204,23 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
         state?: string;
         synced?: number;
         skipped?: number;
+        failed?: number;
         error?: string;
       };
       if (status.state === "done") {
+        const synced = status.synced ?? 0;
         const skipped = status.skipped ?? 0;
+        const failed = status.failed ?? 0;
+        if (failed > 0 && synced === 0) {
+          fail("Could not sync repos right now. Try again shortly.");
+          return;
+        }
         finish();
-        if (skipped > 0) {
-          setMessage("Synced just now — " + skipped + " private repo" + (skipped === 1 ? "" : "s") + " skipped");
+        const parts: string[] = [];
+        if (skipped > 0) parts.push(skipped + " private repo" + (skipped === 1 ? "" : "s") + " skipped");
+        if (failed > 0) parts.push(failed + " failed");
+        if (parts.length > 0) {
+          setMessage("Synced just now — " + parts.join(", "));
         }
         return;
       }
@@ -223,6 +237,7 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
   return (
     <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <button
+        type="button"
         className="btn btn-secondary"
         onClick={() => {
           clearRetry();
@@ -230,7 +245,6 @@ export function SyncButton({ repos, onDone }: { repos: SyncRepo[]; onDone?: () =
         }}
         disabled={busy || repos.length === 0}
         title={repos.length === 0 ? "No repos linked yet" : "Pull latest GitHub activity"}
-        style={{ display: "inline-flex", gap: 8, alignItems: "center" }}
       >
         <RefreshIcon spinning={busy} />
         {busy ? "Syncing" : "Sync"}

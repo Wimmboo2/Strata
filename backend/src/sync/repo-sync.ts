@@ -9,7 +9,7 @@ export interface ProjectRepoRow {
 
 interface GithubCommit {
   sha: string;
-  commit: { message: string; author?: { date?: string } };
+  commit: { message: string; author?: { date?: string }; committer?: { date?: string } };
   author?: { login?: string } | null;
   html_url: string;
 }
@@ -48,6 +48,19 @@ async function setEtag(repoId: string, resource: string, etag: string | null) {
   );
 }
 
+async function advancePushedAt(repoId: string, candidateIso: string | null) {
+  if (!candidateIso) return;
+  const candidateMs = Date.parse(candidateIso);
+  if (Number.isNaN(candidateMs)) return;
+  const supabase = getAdminClient();
+  const { data } = await supabase.from("project_repos").select("pushed_at").eq("id", repoId).maybeSingle();
+  const existing = (data?.pushed_at as string | null) ?? null;
+  const existingMs = existing ? Date.parse(existing) : Number.NEGATIVE_INFINITY;
+  if (!existing || Number.isNaN(existingMs) || candidateMs > existingMs) {
+    await supabase.from("project_repos").update({ pushed_at: new Date(candidateMs).toISOString() }).eq("id", repoId);
+  }
+}
+
 /**
  * Sync one repo's commits, pull requests and issues into the database.
  *
@@ -72,9 +85,17 @@ export async function syncRepo(repo: ProjectRepoRow, token?: string | null) {
     token
   );
   if (commitsRes.status === 200 && commitsRes.data) {
+    let newestCommitMs = Number.NEGATIVE_INFINITY;
+    let newestCommitIso: string | null = null;
     for (const c of commitsRes.data.slice(0, 100)) {
       const url = safeGithubUrl(c.html_url);
       if (!url) continue;
+      const committedAt = c.commit.author?.date ?? c.commit.committer?.date ?? new Date().toISOString();
+      const ms = Date.parse(committedAt);
+      if (!Number.isNaN(ms) && ms > newestCommitMs) {
+        newestCommitMs = ms;
+        newestCommitIso = committedAt;
+      }
       await supabase.from("commits").upsert(
         {
           project_repo_id: repo.id,
@@ -82,12 +103,13 @@ export async function syncRepo(repo: ProjectRepoRow, token?: string | null) {
           message: c.commit.message,
           author_login: c.author?.login ?? null,
           url,
-          committed_at: c.commit.author?.date ?? new Date().toISOString(),
+          committed_at: committedAt,
           source: "api"
         },
         { onConflict: "project_repo_id,github_sha" }
       );
     }
+    await advancePushedAt(repo.id, newestCommitIso);
     await setEtag(repo.id, "commits", commitsRes.etag);
   } else {
     await setEtag(repo.id, "commits", commitsRes.etag);

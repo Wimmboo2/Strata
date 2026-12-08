@@ -24,7 +24,7 @@ type Props =
   | { kind: "issue"; items: IssueItem[] };
 
 function Row({ borderTop, children }: { borderTop: string; children: ReactNode }) {
-  return <div style={{ padding: "14px 22px", borderTop }}>{children}</div>;
+  return <div style={{ padding: "14px 22px", borderTop, overflowWrap: "anywhere" }}>{children}</div>;
 }
 
 function CommitRow({ item, borderTop, showKind }: { item: CommitItem; borderTop: string; showKind: boolean }) {
@@ -33,7 +33,7 @@ function CommitRow({ item, borderTop, showKind }: { item: CommitItem; borderTop:
       {showKind ? <><span className="tag tag-neutral">commit</span>{" "}</> : null}
       <SafeLink href={item.url}>{firstName(item.message)}</SafeLink>{" "}
       {item.source === "manual" ? <span className="tag tag-neutral" title="Saved without Sync or a GitHub webhook, so it has not been checked against GitHub.">unverified</span> : null}
-      <div className="card-meta" style={{ marginTop: 2 }}>
+      <div className="card-meta" style={{ marginTop: 2 }} suppressHydrationWarning>
         {(item.author_login ?? "unknown author") + ", " + relativeTime(item.committed_at)}
       </div>
     </Row>
@@ -57,7 +57,7 @@ function TicketRow({
       <SafeLink href={item.url}>{"#" + item.github_number + " " + item.title}</SafeLink>{" "}
       <span className={stateTagClass(item.state)}>{item.state}</span>{" "}
       {item.source === "manual" ? <span className="tag tag-neutral" title="Saved without Sync or a GitHub webhook, so it has not been checked against GitHub.">unverified</span> : null}
-      <div className="card-meta" style={{ marginTop: 2 }}>
+      <div className="card-meta" style={{ marginTop: 2 }} suppressHydrationWarning>
         {(item.author_login ?? "unknown author") + ", " + relativeTime(item.updated_at_github)}
       </div>
     </Row>

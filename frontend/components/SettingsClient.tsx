@@ -1,15 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-client";
 import { githubUsernameFromUrl } from "../lib/pending-profile";
 import { passwordRuleError } from "../lib/password";
 
-export function SettingsClient() {
-  const [ready, setReady] = useState(false);
-  const [authed, setAuthed] = useState(false);
-  const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [githubUrl, setGithubUrl] = useState("");
+export function SettingsClient({
+  initialEmail,
+  initialDisplayName,
+  initialGithubUrl
+}: {
+  initialEmail?: string;
+  initialDisplayName?: string;
+  initialGithubUrl?: string;
+} = {}) {
+  const router = useRouter();
+  const hasInitial = initialEmail !== undefined;
+  const [ready, setReady] = useState(hasInitial);
+  const [authed, setAuthed] = useState(hasInitial);
+  const [email, setEmail] = useState(initialEmail ?? "");
+  const [displayName, setDisplayName] = useState(initialDisplayName ?? "");
+  const [githubUrl, setGithubUrl] = useState(initialGithubUrl ?? "");
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -24,6 +36,7 @@ export function SettingsClient() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (hasInitial) return;
     async function load() {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
@@ -41,7 +54,7 @@ export function SettingsClient() {
       setReady(true);
     }
     load();
-  }, []);
+  }, [hasInitial]);
 
   async function onSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -58,9 +71,11 @@ export function SettingsClient() {
       const { data } = await supabase.auth.getUser();
       const user = data.user;
       if (!user) throw new Error("You are no longer signed in");
+      const trimmedName = displayName.trim();
+      const trimmedUrl = githubUrl.trim();
       const row = {
-        display_name: displayName.trim() || null,
-        github_profile_url: githubUrl.trim(),
+        display_name: trimmedName || null,
+        github_profile_url: trimmedUrl,
         github_username: username
       };
       const { data: existing } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
@@ -68,7 +83,12 @@ export function SettingsClient() {
         ? await supabase.from("profiles").update(row).eq("id", user.id)
         : await supabase.from("profiles").insert({ id: user.id, ...row });
       if (error) throw error;
-      window.location.assign("/settings");
+      setDisplayName(trimmedName);
+      setGithubUrl(trimmedUrl);
+      setProfileNotice("Profile saved.");
+      const nextLabel = trimmedName || user.email || "Account";
+      window.dispatchEvent(new CustomEvent("strata-profile-updated", { detail: { label: nextLabel } }));
+      router.refresh();
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Save failed");
     } finally {
@@ -150,8 +170,8 @@ export function SettingsClient() {
           <div className="card-title">Settings stay on your account</div>
           <p className="card-body">Create an account or sign in to change your name, GitHub link, or password.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-primary" href="/register">Register</a>
-            <a className="btn btn-secondary" href="/login">Login</a>
+            <Link className="btn btn-primary" href="/register">Register</Link>
+            <Link className="btn btn-secondary" href="/login">Login</Link>
           </p>
         </div>
       </div>

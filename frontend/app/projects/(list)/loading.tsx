@@ -1,17 +1,12 @@
-import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { createServerSupabaseClient, getServerUser } from "../../../lib/supabase-server";
 import { SignInPrompt } from "../../../components/SignInPrompt";
 import { MissingConfig } from "../../../components/MissingConfig";
 
 export default async function Loading() {
-  let authed = false;
-  try {
-    const supabase = createServerSupabaseClient();
-    if (!supabase) return <MissingConfig />;
-    const { data } = await supabase.auth.getUser();
-    authed = !!data.user;
-  } catch {
-    authed = false;
-  }
+  const supabase = createServerSupabaseClient();
+  if (!supabase) return <MissingConfig />;
+  const user = await getServerUser();
+  const authed = !!user;
   if (!authed) {
     return (
       <SignInPrompt
@@ -33,10 +28,10 @@ export default async function Loading() {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", gap: 12, marginBottom: 18 }}>
-        <div className="skeleton skeleton-line" style={{ width: 260, height: 40 }} />
-        <div className="skeleton skeleton-line" style={{ width: 200, height: 40 }} />
-        <div className="skeleton skeleton-line" style={{ width: 190, height: 40 }} />
+      <div style={{ display: "flex", gap: 12, marginBottom: 18, flexWrap: "wrap" }}>
+        <div className="skeleton skeleton-line" style={{ width: "min(260px, 100%)", height: 40 }} />
+        <div className="skeleton skeleton-line" style={{ width: "min(200px, 100%)", height: 40 }} />
+        <div className="skeleton skeleton-line" style={{ width: "min(190px, 100%)", height: 40 }} />
       </div>
       <div className="grid-3">
         {[0, 1, 2, 3, 4, 5].map((i) => (

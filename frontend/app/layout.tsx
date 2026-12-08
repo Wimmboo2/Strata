@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 import { Caprasimo, Figtree } from "next/font/google";
 import { AuthStatus } from "../components/AuthStatus";
 import { PrimaryNav } from "../components/PrimaryNav";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { createServerSupabaseClient } from "../lib/supabase-server";
+import { getServerProfile, getServerUser } from "../lib/supabase-server";
 import { siteUrl } from "../lib/site";
 
 const caprasimo = Caprasimo({ weight: "400", subsets: ["latin"], variable: "--font-caprasimo", display: "swap" });
@@ -33,16 +34,19 @@ export const metadata: Metadata = {
 const themeInit = `(function(){try{var t=localStorage.getItem("strata-theme");if(t!=="dark"&&t!=="light"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  let authed = false;
-  try {
-    const supabase = createServerSupabaseClient();
-    if (supabase) {
-      const { data } = await supabase.auth.getUser();
-      authed = !!data.user;
+  const user = await getServerUser();
+  const authed = !!user;
+  let accountLabel: string | null = null;
+  if (user) {
+    try {
+      const profile = await getServerProfile(user.id);
+      const name = profile?.display_name?.trim();
+      accountLabel = name || user.email || "Account";
+    } catch {
+      accountLabel = user.email || "Account";
     }
-  } catch {
-    authed = false;
   }
+
   return (
     <html lang="en" className={caprasimo.variable + " " + figtree.variable}>
       <head>
@@ -52,17 +56,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header">
           <PrimaryNav authed={authed}>
             <ThemeToggle />
-            <AuthStatus />
+            {accountLabel ? <AuthStatus initialLabel={accountLabel} /> : null}
           </PrimaryNav>
         </header>
         <main className="page">{children}</main>
         <footer className="site-footer">
           <p className="card-meta" style={{ marginTop: 0 }}>Strata keeps projects on the account that created them.</p>
-          <p style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-            <a href="/">Home</a>
-            <a href="/#how">How it works</a>
-            <a href="/privacy">Privacy</a>
-            <a href="/login">Login</a>
+          <p style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "8px 0 0" }}>
+            <Link href="/">Home</Link>
+            <Link href="/#how">How it works</Link>
+            <Link href="/privacy">Privacy</Link>
+            {authed ? <Link href="/projects">Dashboard</Link> : <Link href="/login">Login</Link>}
           </p>
         </footer>
       </body>

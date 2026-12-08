@@ -15,7 +15,8 @@ export function useDropdownFlip<T extends HTMLElement>(neededPx = 280) {
     if (!el || typeof window === "undefined") return;
     const rect = el.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
-    setUp(spaceBelow < neededPx);
+    const spaceAbove = rect.top;
+    setUp(spaceBelow < neededPx && spaceAbove > spaceBelow);
   }
 
   return { ref, up, measure };

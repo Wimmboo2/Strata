@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useDropdownFlip } from "../lib/use-dropdown-flip";
+import { DropdownMenu } from "./DropdownMenu";
 
 export interface SelectOption {
   value: string;
@@ -81,25 +81,16 @@ export function Select({
     const idx = options.findIndex((o) => o.value === value);
     return idx >= 0 ? idx : 0;
   });
-  const { ref, up, measure } = useDropdownFlip<HTMLSpanElement>(280);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const selected = options.find((o) => o.value === value);
 
-  useEffect(() => {
-    function onDoc(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [ref]);
-
   // Move DOM focus onto the highlighted option when the menu opens, so
   // screen readers announce it.
   useEffect(() => {
     if (!open) return;
-    optionRefs.current[activeIndex]?.focus();
+    optionRefs.current[activeIndex]?.focus({ preventScroll: true });
     // Only on open: arrow keys move focus explicitly, and hovering must
     // never steal focus away from the keyboard.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,7 +98,6 @@ export function Select({
 
   function toggle() {
     if (disabled) return;
-    measure();
     // Open with the highlight on the current value.
     const idx = options.findIndex((o) => o.value === value);
     setActiveIndex(idx >= 0 ? idx : 0);
@@ -118,7 +108,7 @@ export function Select({
   function moveActive(next: number) {
     const i = options.length === 0 ? 0 : next;
     setActiveIndex(i);
-    optionRefs.current[i]?.focus();
+    optionRefs.current[i]?.focus({ preventScroll: true });
   }
 
   function choose(next: string) {
@@ -132,7 +122,6 @@ export function Select({
     if (!open) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        measure();
         // Open with the highlight on the current value.
         const idx = options.findIndex((o) => o.value === value);
         setActiveIndex(idx >= 0 ? idx : 0);
@@ -168,11 +157,10 @@ export function Select({
   return (
     <span
       className="dropdown-wrap"
-      ref={ref}
       style={{ display: "block", width: "100%" }}
       // The handler lives on the wrapper, not the trigger: while the menu is
       // open focus sits on an option button, so key events bubble up from
-      // there rather than from the trigger.
+      // there (even across the portal) rather than from the trigger.
       onKeyDown={onKeyDown}
     >
       <button
@@ -200,51 +188,38 @@ export function Select({
         </span>
         <Chevron open={open} />
       </button>
-      {open ? (
-        <span
-          className={"dropdown" + (up ? " dropdown-up" : "")}
-          role="listbox"
-          aria-labelledby={labelId}
-          style={{ minWidth: "100%", width: "100%" }}
-        >
-          {options.map((o, i) => {
-            const isSelected = o.value === value;
-            return (
-              <button
-                key={o.value}
-                ref={(el) => {
-                  optionRefs.current[i] = el;
-                }}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                tabIndex={i === activeIndex ? 0 : -1}
-                className="chip-btn"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  background: isSelected ? "var(--accent-100)" : "transparent",
-                  border: "none",
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  fontSize: 14,
-                  color: "var(--color-text)",
-                  fontFamily: "var(--font-body)"
-                }}
-                onMouseEnter={() => setActiveIndex(i)}
-                onClick={() => choose(o.value)}
-              >
-                <span>{o.label}</span>
-                {isSelected ? <Check /> : null}
-              </button>
-            );
-          })}
-        </span>
-      ) : null}
+      <DropdownMenu
+        open={open}
+        anchorRef={triggerRef}
+        onClose={() => setOpen(false)}
+        role="listbox"
+        ariaLabelledBy={labelId}
+        matchAnchorWidth
+        closeOnEscape={false}
+      >
+        {options.map((o, i) => {
+          const isSelected = o.value === value;
+          return (
+            <button
+              key={o.value}
+              ref={(el) => {
+                optionRefs.current[i] = el;
+              }}
+              type="button"
+              role="option"
+              aria-selected={isSelected}
+              tabIndex={i === activeIndex ? 0 : -1}
+              className={"chip-btn dropdown-item" + (isSelected ? " dropdown-item-selected" : "")}
+              style={{ justifyContent: "space-between", fontSize: 14, padding: "8px 10px" }}
+              onMouseEnter={() => setActiveIndex(i)}
+              onClick={() => choose(o.value)}
+            >
+              <span>{o.label}</span>
+              {isSelected ? <Check /> : null}
+            </button>
+          );
+        })}
+      </DropdownMenu>
     </span>
   );
 }

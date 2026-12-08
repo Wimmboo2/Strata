@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { Project, ProjectStatus } from "../lib/types";
 import type { SyncRepo } from "../lib/github-sync";
 import { ProjectCard } from "./ProjectCard";
@@ -72,18 +73,22 @@ export function DashboardClient({
       });
     const sorted = [...filtered];
     const activity = (p: Project) => repoActivity[p.id] ?? p.updated_at;
+    const toMs = (iso: string) => {
+      const ms = Date.parse(iso);
+      return Number.isNaN(ms) ? 0 : ms;
+    };
     sorted.sort((a, b) => {
       switch (sort) {
         case "created":
-          return b.created_at.localeCompare(a.created_at);
+          return toMs(b.created_at) - toMs(a.created_at);
         case "oldest":
-          return a.created_at.localeCompare(b.created_at);
+          return toMs(a.created_at) - toMs(b.created_at);
         case "name":
-          return a.name.localeCompare(b.name);
+          return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
         case "name_desc":
-          return b.name.localeCompare(a.name);
+          return b.name.localeCompare(a.name, undefined, { sensitivity: "base" });
         default:
-          return activity(b).localeCompare(activity(a));
+          return toMs(activity(b)) - toMs(activity(a));
       }
     });
     return sorted;
@@ -112,8 +117,8 @@ export function DashboardClient({
           <div className="card-title">Your projects are private</div>
           <p className="card-body">Create an account or sign in. Strata does not show a public project list.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-primary" href="/register">Register</a>
-            <a className="btn btn-secondary" href="/login">Login</a>
+            <Link className="btn btn-primary" href="/register">Register</Link>
+            <Link className="btn btn-secondary" href="/login">Login</Link>
           </p>
         </div>
       </div>
@@ -173,11 +178,11 @@ export function DashboardClient({
           <AddRepoForm userId={initialUserId} />
         </div>
       ) : null}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
         <span className="card-meta" style={{ marginTop: 0 }}>{visible.length + " project" + (visible.length === 1 ? "" : "s")}</span>
         {authed ? (
           <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <a className="btn btn-secondary" href="/import">Choose repos</a>
+            <Link className="btn btn-secondary" href="/import">Choose repos</Link>
             <SyncButton repos={myRepos} />
             <InstallAppButton />
           </span>
@@ -197,7 +202,7 @@ export function DashboardClient({
                 ? "Choose the repos you want to track, or switch to Everyone to see other people's projects."
                 : "Choose the public repos you want to track. Nothing is imported until you pick them."}
             </p>
-            <p><a className="btn btn-primary" href="/import">Choose repos</a></p>
+            <p><Link className="btn btn-primary" href="/import">Choose repos</Link></p>
           </div>
         )
       ) : null}

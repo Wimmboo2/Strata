@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "../../../lib/supabase-server";
+import { createServerSupabaseClient, getServerProject, getServerUser } from "../../../lib/supabase-server";
 
 export default async function ProjectLayout({
   children,
@@ -10,11 +10,11 @@ export default async function ProjectLayout({
 }) {
   const supabase = createServerSupabaseClient();
   if (!supabase) return children;
-  const { data: userData } = await supabase.auth.getUser();
+  const user = await getServerUser();
   // A loading.js on this segment starts the response at 200, so the missing-project
   // check lives in this layout, which renders before that fallback.
-  if (userData.user) {
-    const { data: project } = await supabase.from("projects").select("id").eq("id", params.id).maybeSingle();
+  if (user) {
+    const project = await getServerProject(params.id);
     if (!project) notFound();
   }
   return children;

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "../../../lib/supabase-client";
 import { PENDING_PROFILE_KEY, clearPendingProfile, githubUsernameFromUrl } from "../../../lib/pending-profile";
 import { passwordRuleError } from "../../../lib/password";
@@ -31,10 +32,11 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const supabase = createClient();
-      const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
+      const { data, error: signUpError } = await supabase.auth.signUp({ email: email.trim(), password });
       if (signUpError) throw signUpError;
       const userId = data.user?.id;
       if (!userId) throw new Error("Registration succeeded but no user id returned");
+      const trimmedDisplayName = displayName.trim() || null;
       if (!data.session) {
         // Email confirmation is on: there is no session yet, so RLS forbids
         // the profile insert. Stash the profile fields and finish setup
@@ -42,7 +44,7 @@ export default function RegisterPage() {
         try {
           localStorage.setItem(
             PENDING_PROFILE_KEY,
-            JSON.stringify({ githubUrl: githubUrl.trim(), displayName: displayName || null })
+            JSON.stringify({ githubUrl: githubUrl.trim(), displayName: trimmedDisplayName })
           );
         } catch {
           // Storage unavailable; the sign-in page offers manual setup instead.
@@ -51,7 +53,7 @@ export default function RegisterPage() {
         setLoading(false);
         return;
       }
-      const { error: profileError } = await supabase.from("profiles").insert({ id: userId, display_name: displayName || null, github_profile_url: githubUrl.trim(), github_username: username });
+      const { error: profileError } = await supabase.from("profiles").insert({ id: userId, display_name: trimmedDisplayName, github_profile_url: githubUrl.trim(), github_username: username });
       // 23505 = profile already exists (e.g. retried signup): safe to proceed,
       // the insert never overwrites another user's row (RLS check id = self).
       if (profileError && profileError.code !== "23505") throw profileError;
@@ -75,10 +77,10 @@ export default function RegisterPage() {
           <div className="field"><label htmlFor="rconfirm">Confirm password</label><input id="rconfirm" className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required minLength={8} /></div>
           <div className="field"><label htmlFor="rname">Display name</label><input id="rname" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></div>
           <div className="field"><label htmlFor="rgh">GitHub profile link</label><input id="rgh" className="input" placeholder="https://github.com/username" value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} required /></div>
-          {error ? <p className="form-error">{error}</p> : null}
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
           {notice ? <p className="card-meta">{notice}</p> : null}
-          <button className="btn btn-primary btn-block btn" type="submit" disabled={loading}>{loading ? "Registering" : "Register"}</button>
-          <p className="card-meta">Already have an account? <a href="/login">Login</a></p>
+          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>{loading ? "Registering" : "Register"}</button>
+          <p className="card-meta">Already have an account? <Link href="/login">Login</Link></p>
         </form>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function SignInPrompt({
   heading,
   title,
@@ -14,8 +16,8 @@ export function SignInPrompt({
         <div className="card-title">{title}</div>
         <p className="card-body">{body}</p>
         <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <a className="btn btn-primary" href="/register">Register</a>
-          <a className="btn btn-secondary" href="/login">Login</a>
+          <Link className="btn btn-primary" href="/register">Register</Link>
+          <Link className="btn btn-secondary" href="/login">Login</Link>
         </p>
       </div>
     </div>

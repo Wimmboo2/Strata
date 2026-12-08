@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { createServerSupabaseClient } from "../../lib/supabase-server";
+import { createServerSupabaseClient, getServerProfile, getServerUser } from "../../lib/supabase-server";
 import { SignInPrompt } from "../../components/SignInPrompt";
 import { SettingsClient } from "../../components/SettingsClient";
 import { MissingConfig } from "../../components/MissingConfig";
@@ -7,16 +7,16 @@ import { MissingConfig } from "../../components/MissingConfig";
 export async function generateMetadata(): Promise<Metadata> {
   const supabase = createServerSupabaseClient();
   if (!supabase) return { title: "Setup" };
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return { title: "Sign in" };
+  const user = await getServerUser();
+  if (!user) return { title: "Sign in" };
   return { title: "Settings" };
 }
 
 export default async function SettingsPage() {
   const supabase = createServerSupabaseClient();
   if (!supabase) return <MissingConfig />;
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) {
+  const user = await getServerUser();
+  if (!user) {
     return (
       <SignInPrompt
         heading="Sign in to open settings"
@@ -25,5 +25,12 @@ export default async function SettingsPage() {
       />
     );
   }
-  return <SettingsClient />;
+  const profile = await getServerProfile(user.id);
+  return (
+    <SettingsClient
+      initialEmail={user.email ?? ""}
+      initialDisplayName={profile?.display_name ?? ""}
+      initialGithubUrl={profile?.github_profile_url ?? ""}
+    />
+  );
 }

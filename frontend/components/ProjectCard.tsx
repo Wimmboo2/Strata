@@ -33,11 +33,11 @@ export function ProjectCard({
           event.currentTarget.click();
         }}
       />
-      <div className="card-title" style={{ marginTop: 0 }}>{project.name}</div>
-      {repoName ? <div className="card-meta">{repoName}</div> : null}
+      <div className="card-title">{project.name}</div>
+      {repoName ? <div className="card-repo">{repoName}</div> : null}
       {project.description ? <p className="card-body">{project.description}</p> : null}
       {labels.length > 0 ? (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+        <div className="card-labels">
           {labels.map((name) => (
             <span key={name} className="tag tag-neutral">{name}</span>
           ))}
@@ -48,7 +48,11 @@ export function ProjectCard({
           <StatusPicker projectId={project.id} status={project.status} editable={editable} onChange={onStatusChange} />
         </span>
         <span className="tag tag-neutral">{ownerLabel}</span>
-        {lastActivity ? <span className="card-meta" style={{ marginTop: 0 }}>Pushed {relativeTime(lastActivity)}</span> : null}
+        {lastActivity ? (
+          <span className="card-meta" style={{ marginTop: 0 }} suppressHydrationWarning>
+            Pushed {relativeTime(lastActivity)}
+          </span>
+        ) : null}
       </div>
     </div>
   );

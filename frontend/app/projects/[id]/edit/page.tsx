@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createServerSupabaseClient } from "../../../../lib/supabase-server";
+import { createServerSupabaseClient, getServerProject, getServerUser } from "../../../../lib/supabase-server";
 import { SignInPrompt } from "../../../../components/SignInPrompt";
 import { EditProjectForm } from "../../../../components/EditProjectForm";
 import { MissingConfig } from "../../../../components/MissingConfig";
@@ -9,18 +10,17 @@ import type { ProjectStatus } from "../../../../lib/types";
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const supabase = createServerSupabaseClient();
   if (!supabase) return { title: "Setup" };
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData.user) return { title: "Sign in" };
-  const { data: project } = await supabase.from("projects").select("owner_id").eq("id", params.id).maybeSingle();
-  if (!project || project.owner_id !== userData.user.id) return { title: "Project" };
+  const user = await getServerUser();
+  if (!user) return { title: "Sign in" };
+  const project = await getServerProject(params.id);
+  if (!project || project.owner_id !== user.id) return { title: "Project" };
   return { title: "Edit project" };
 }
 
 export default async function EditProjectPage({ params }: { params: { id: string } }) {
   const supabase = createServerSupabaseClient();
   if (!supabase) return <MissingConfig />;
-  const { data: userData } = await supabase.auth.getUser();
-  const user = userData.user;
+  const user = await getServerUser();
 
   if (!user) {
     return (
@@ -32,7 +32,7 @@ export default async function EditProjectPage({ params }: { params: { id: string
     );
   }
 
-  const { data: project } = await supabase.from("projects").select("id, owner_id, name, description, status").eq("id", params.id).maybeSingle();
+  const project = await getServerProject(params.id);
   if (!project) notFound();
 
   if (project.owner_id !== user.id) {
@@ -41,9 +41,9 @@ export default async function EditProjectPage({ params }: { params: { id: string
         <h1>Only the owner can edit</h1>
         <div className="card">
           <div className="card-title">This project is not yours</div>
-          <p className="card-body">The edit form stays on the owner's account. You can still open the project.</p>
+          <p className="card-body">The edit form stays on the owner&apos;s account. You can still open the project.</p>
           <p style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a className="btn btn-secondary" href={"/projects/" + params.id}>Open the project</a>
+            <Link className="btn btn-secondary" href={"/projects/" + params.id}>Open the project</Link>
           </p>
         </div>
       </div>

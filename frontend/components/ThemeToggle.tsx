@@ -29,7 +29,12 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState("light");
 
   useEffect(() => {
-    const stored = localStorage.getItem("strata-theme");
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem("strata-theme");
+    } catch {
+      stored = null;
+    }
     const active = stored === "dark" || stored === "light"
       ? stored
       : document.documentElement.getAttribute("data-theme");
@@ -40,11 +45,15 @@ export function ThemeToggle() {
     const next = theme === "dark" ? "light" : "dark";
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem("strata-theme", next);
+    try {
+      localStorage.setItem("strata-theme", next);
+    } catch {
+      // Storage unavailable (e.g. private browsing); theme still applies for this session.
+    }
   }
 
   return (
-    <button className="btn btn-ghost theme-toggle" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+    <button type="button" className="btn btn-ghost theme-toggle" onClick={toggle} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
       <span key={theme} className="theme-toggle-icon">
         {theme === "dark" ? <SunIcon /> : <MoonIcon />}
       </span>

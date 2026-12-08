@@ -80,16 +80,25 @@ export function toActivityItems(commits: CommitItem[], pulls: PullRequestItem[],
     ...pulls.map((data) => ({ kind: "pull_request" as const, at: data.updated_at_github, data })),
     ...issues.map((data) => ({ kind: "issue" as const, at: data.updated_at_github, data }))
   ];
-  items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const toMs = (iso: string) => {
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  items.sort((a, b) => toMs(b.at) - toMs(a.at));
   return items;
 }
 
+const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+
 export function parseGithubUsername(profileUrl: string): string | null {
   try {
-    const u = new URL(profileUrl);
-    if (u.hostname !== "github.com") return null;
+    const u = new URL(profileUrl.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.toLowerCase();
+    if (host !== "github.com" && host !== "www.github.com") return null;
     const parts = u.pathname.split("/").filter(Boolean);
-    return parts.length === 1 ? parts[0] : null;
+    if (parts.length !== 1) return null;
+    return GITHUB_USERNAME_RE.test(parts[0]) ? parts[0] : null;
   } catch {
     return null;
   }
@@ -98,5 +107,7 @@ export function parseGithubUsername(profileUrl: string): string | null {
 export function normalizeRepoFullName(fullName: string): string | null {
   const trimmed = fullName.trim().toLowerCase();
   if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(trimmed)) return null;
+  const [owner, repo] = trimmed.split("/");
+  if (owner === "." || owner === ".." || repo === "." || repo === "..") return null;
   return trimmed;
 }

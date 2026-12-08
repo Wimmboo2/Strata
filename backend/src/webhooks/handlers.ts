@@ -1,10 +1,12 @@
 import { getAdminClient } from "../lib/supabase-admin";
+import { clearInstallStatusCache } from "../lib/install-status";
 import { isValidGithubSha, isValidRepoFullName, normalizeRepoFullName, safeGithubUrl } from "../lib/urls";
 
 interface RepoRef {
   id: string;
   project_id: string;
   repo_full_name: string;
+  pushed_at?: string | null;
 }
 
 async function findReposByFullName(fullName: string): Promise<RepoRef[]> {
@@ -25,12 +27,35 @@ async function touchSync(repoId: string) {
   }
 }
 
-export async function handlePush(payload: { repository?: { full_name?: string }; commits?: { id: string; message: string; author?: { username?: string }; url?: string; timestamp?: string }[] }) {
+function parseTimestamp(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  if (typeof value === "string" && value.trim()) {
+    const ms = Date.parse(value);
+    if (!Number.isNaN(ms)) return ms;
+  }
+  return null;
+}
+
+export async function handlePush(payload: {
+  repository?: { full_name?: string; pushed_at?: number | string | null };
+  head_commit?: { timestamp?: string } | null;
+  commits?: { id: string; message: string; author?: { username?: string }; url?: string; timestamp?: string }[];
+}) {
   const rawName = payload.repository?.full_name;
   if (!isValidRepoFullName(rawName)) return;
   const fullName = normalizeRepoFullName(rawName);
   const repos = await findReposByFullName(fullName);
   const supabase = getAdminClient();
+
+  let pushedMs = parseTimestamp(payload.repository?.pushed_at) ?? parseTimestamp(payload.head_commit?.timestamp) ?? 0;
+  for (const c of payload.commits ?? []) {
+    const ms = parseTimestamp(c.timestamp);
+    if (ms && ms > pushedMs) pushedMs = ms;
+  }
+  const pushedAtIso = new Date(pushedMs || Date.now()).toISOString();
+
   for (const repo of repos) {
     for (const c of payload.commits ?? []) {
       if (!isValidGithubSha(c.id)) continue;
@@ -42,11 +67,15 @@ export async function handlePush(payload: { repository?: { full_name?: string };
           message: typeof c.message === "string" ? c.message : "",
           author_login: c.author?.username ?? null,
           url,
-          committed_at: c.timestamp ?? new Date().toISOString(),
+          committed_at: c.timestamp ?? pushedAtIso,
           source: "webhook"
         },
         { onConflict: "project_repo_id,github_sha" }
       );
+    }
+    const existingMs = parseTimestamp(repo.pushed_at);
+    if (!existingMs || Date.parse(pushedAtIso) >= existingMs) {
+      await supabase.from("project_repos").update({ pushed_at: pushedAtIso }).eq("id", repo.id);
     }
     await touchSync(repo.id);
   }
@@ -117,6 +146,9 @@ export async function handleIssues(payload: {
 export async function handleInstallation(payload: { action?: string; installation?: { id: number; account?: { login?: string } } }) {
   const installation = payload.installation;
   if (!installation) return;
+  // Any installation or installation_repositories change can alter which repos
+  // are covered by webhooks, so invalidate the install status cache right away.
+  clearInstallStatusCache();
   if (payload.action === "deleted") {
     const supabase = getAdminClient();
     await supabase.from("github_installations").delete().eq("installation_id", installation.id);

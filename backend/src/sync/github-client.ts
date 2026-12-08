@@ -1,7 +1,7 @@
 import { Octokit } from "octokit";
 
 export interface ConditionalResult<T> {
-  status: 200 | 304 | 404;
+  status: 200 | 304 | 404 | 409;
   data: T | null;
   etag: string | null;
 }
@@ -62,6 +62,8 @@ async function request<T>(
     const status = (err as { status?: number }).status;
     if (status === 304) return { status: 304, data: null, etag };
     if (status === 404) return { status: 404, data: null, etag };
+    // GitHub returns 409 Conflict for /commits on an empty repository.
+    if (status === 409) return { status: 409, data: null, etag };
     throw err;
   }
 }

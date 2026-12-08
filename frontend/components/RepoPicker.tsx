@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-client";
 import { fetchPublicRepoPage, GithubRequestError, type PublicRepo } from "../lib/github-public";
@@ -93,6 +94,10 @@ export function RepoPicker({ username, userId }: { username: string | null; user
     [repos, showExtras]
   );
   const hiddenCount = repos.length - repos.filter((repo) => !repo.fork && !repo.archived).length;
+  const chosenShown = useMemo(
+    () => shown.filter((repo) => selected.has(repo.full_name)),
+    [shown, selected]
+  );
 
   function toggle(fullName: string) {
     setSelected((prev) => {
@@ -108,13 +113,12 @@ export function RepoPicker({ username, userId }: { username: string | null; user
   }
 
   async function onImport() {
-    const chosen = repos.filter((repo) => selected.has(repo.full_name));
-    if (chosen.length === 0 || importing) return;
+    if (chosenShown.length === 0 || importing) return;
     setImporting(true);
     setError(null);
     try {
       const supabase = createClient();
-      const result = await importChosenRepos(supabase, userId, chosen);
+      const result = await importChosenRepos(supabase, userId, chosenShown);
       if (result.failed.length > 0) {
         const detail = result.failed.map((item) => item.name + ": " + item.message).join(" ");
         setError((result.added > 0 ? "Imported " + result.added + ". " : "") + detail);
@@ -152,40 +156,55 @@ export function RepoPicker({ username, userId }: { username: string | null; user
           Show forks and archived{hiddenCount > 0 ? " (" + hiddenCount + ")" : ""}
         </label>
       </div>
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
+      {error ? (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+          <p className="form-error" role="alert" style={{ margin: 0 }}>{error}</p>
+          {repos.length === 0 ? (
+            <button className="btn btn-secondary" type="button" onClick={() => load(1, false)} disabled={loading}>
+              {loading ? "Loading" : "Try again"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {loading && repos.length === 0 ? <p className="card-meta">Loading public repos…</p> : null}
       {loaded && !error && shown.length === 0 ? <p className="card-body">No public repos to show.</p> : null}
-      <ul style={{ listStyle: "none", padding: 0, margin: "14px 0", display: "grid", gap: 10 }}>
-        {shown.map((repo) => (
-          <li key={repo.full_name} className="card-lite" style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <TickBox
-              checked={selected.has(repo.full_name)}
-              onChange={() => toggle(repo.full_name)}
-              label={"Track " + repo.full_name}
-            />
-            <div>
-              <div className="card-title" style={{ margin: 0 }}>{repo.full_name}</div>
-              {repo.description ? <p className="card-body" style={{ margin: "4px 0 0" }}>{repo.description}</p> : null}
-              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                {repo.fork ? <span className="tag tag-neutral">fork</span> : null}
-                {repo.archived ? <span className="tag tag-neutral">archived</span> : null}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button className="btn btn-primary" type="button" onClick={onImport} disabled={importing || selected.size === 0}>
-          {importing ? "Importing" : "Import " + selected.size}
+      {shown.length > 0 ? (
+        <ul style={{ listStyle: "none", padding: 0, margin: "14px 0", display: "grid", gap: 10 }}>
+          {shown.map((repo) => (
+            <li key={repo.full_name} className="card-lite">
+              <label style={{ display: "flex", gap: 12, alignItems: "flex-start", cursor: "pointer" }}>
+                <TickBox
+                  checked={selected.has(repo.full_name)}
+                  onChange={() => toggle(repo.full_name)}
+                  label={"Track " + repo.full_name}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <div className="card-title" style={{ margin: 0 }}>{repo.full_name}</div>
+                  {repo.description ? <p className="card-body" style={{ margin: "4px 0 0" }}>{repo.description}</p> : null}
+                  {repo.fork || repo.archived ? (
+                    <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                      {repo.fork ? <span className="tag tag-neutral">fork</span> : null}
+                      {repo.archived ? <span className="tag tag-neutral">archived</span> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: shown.length === 0 ? 14 : 0 }}>
+        <button className="btn btn-primary" type="button" onClick={onImport} disabled={importing || chosenShown.length === 0}>
+          {importing ? "Importing" : "Import " + chosenShown.length}
         </button>
         <button className="btn btn-secondary" type="button" onClick={selectActive} disabled={repos.length === 0}>Select active</button>
-        <button className="btn btn-secondary" type="button" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>Clear</button>
+        <button className="btn btn-secondary" type="button" onClick={() => setSelected(new Set())} disabled={chosenShown.length === 0}>Clear</button>
         {nextPage ? (
           <button className="btn btn-secondary" type="button" onClick={() => load(nextPage, true)} disabled={loading}>
             {loading ? "Loading" : "Load more"}
           </button>
         ) : null}
-        <a className="btn btn-ghost" href="/projects">Skip for now</a>
+        <Link className="btn btn-ghost" href="/projects">Skip for now</Link>
       </div>
     </div>
   );

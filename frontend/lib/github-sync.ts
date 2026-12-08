@@ -68,17 +68,21 @@ export async function importChosenRepos(
 }
 
 export async function linkRepoToProject(supabase: SupabaseClient, userId: string, projectId: string, repo: PublicRepo): Promise<"added" | "exists"> {
-  const { data: owned } = await supabase.from("projects").select("id").eq("id", projectId).eq("owner_id", userId).maybeSingle();
+  const fullName = repo.full_name.toLowerCase();
+  const { data: owned, error: ownedError } = await supabase.from("projects").select("id").eq("id", projectId).eq("owner_id", userId).maybeSingle();
+  if (ownedError) throw new Error(ownedError.message);
   if (!owned) throw new Error("That project is not on your account.");
-  const { data: myProjects } = await supabase.from("projects").select("id").eq("owner_id", userId);
+  const { data: myProjects, error: projectsError } = await supabase.from("projects").select("id").eq("owner_id", userId);
+  if (projectsError) throw new Error(projectsError.message);
   const projectIds = (myProjects ?? []).map((p) => p.id as string);
   if (projectIds.length > 0) {
-    const { data: rows } = await supabase.from("project_repos").select("id,project_id").eq("repo_full_name", repo.full_name).in("project_id", projectIds);
-    if ((rows ?? []).length > 0) return "exists";
+    const { data: rows, error: rowsError } = await supabase.from("project_repos").select("id,repo_full_name").in("project_id", projectIds);
+    if (rowsError) throw new Error(rowsError.message);
+    if ((rows ?? []).some((row) => String(row.repo_full_name).toLowerCase() === fullName)) return "exists";
   }
   const { error } = await supabase.from("project_repos").insert({
     project_id: projectId,
-    repo_full_name: repo.full_name,
+    repo_full_name: fullName,
     pushed_at: repo.pushed_at
   });
   if (error) throw new Error(error.message);

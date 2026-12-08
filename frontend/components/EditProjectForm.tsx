@@ -6,8 +6,20 @@ import { Select } from "./Select";
 import { BackLink } from "./BackLink";
 import type { ProjectStatus } from "../lib/types";
 
+function cleanLabel(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 30);
+}
+
 function labelNames(value: string) {
-  return value.split(",").map((name) => name.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of value.split(",")) {
+    const clean = cleanLabel(raw);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
 }
 
 const STATUS_OPTIONS = [
@@ -41,29 +53,68 @@ export function EditProjectForm({
   const [deleting, setDeleting] = useState(false);
 
   function addLabel() {
-    const clean = labelDraft.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 30);
-    if (!clean || labelNames(labels).includes(clean)) {
+    const clean = cleanLabel(labelDraft);
+    const current = labelNames(labels);
+    if (!clean || current.includes(clean)) {
       setLabelDraft("");
       return;
     }
-    setLabels([...labelNames(labels), clean].join(", "));
+    setLabels([...current, clean].join(", "));
     setLabelDraft("");
   }
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError("Project name cannot be blank.");
+      return;
+    }
     setSaving(true);
     try {
       const supabase = createClient();
-      const { error: uError } = await supabase.from("projects").update({ name, description, status, updated_at: new Date().toISOString() }).eq("id", projectId);
+      const { data: updated, error: uError } = await supabase
+        .from("projects")
+        .update({
+          name: trimmedName,
+          description: description.trim(),
+          status,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", projectId)
+        .select("id");
       if (uError) throw uError;
-      await supabase.from("labels").delete().eq("project_id", projectId);
-      const names = labels.split(",").map((s) => s.trim()).filter(Boolean);
-      if (names.length > 0) {
-        const { error: lError } = await supabase.from("labels").insert(names.map((n) => ({ project_id: projectId, name: n })));
-        if (lError) throw lError;
+      if (!updated?.length) throw new Error("Could not save the project.");
+
+      const pendingLabel = cleanLabel(labelDraft);
+      const nextNames = labelNames(pendingLabel ? labels + ", " + pendingLabel : labels);
+      const { data: currentRows, error: readLabelsError } = await supabase
+        .from("labels")
+        .select("name")
+        .eq("project_id", projectId);
+      if (readLabelsError) throw readLabelsError;
+
+      const existingNames = new Set((currentRows ?? []).map((r: { name: string }) => r.name));
+      const nextSet = new Set(nextNames);
+      const toAdd = nextNames.filter((n) => !existingNames.has(n));
+      const toRemove = Array.from(existingNames).filter((n) => !nextSet.has(n));
+
+      if (toAdd.length > 0) {
+        const { error: insertError } = await supabase
+          .from("labels")
+          .insert(toAdd.map((n) => ({ project_id: projectId, name: n })));
+        if (insertError) throw insertError;
       }
+      if (toRemove.length > 0) {
+        const { error: deleteError } = await supabase
+          .from("labels")
+          .delete()
+          .eq("project_id", projectId)
+          .in("name", toRemove);
+        if (deleteError) throw deleteError;
+      }
+
       router.push("/projects/" + projectId);
       router.refresh();
     } catch (err) {
@@ -89,7 +140,7 @@ export function EditProjectForm({
 
   return (
     <div>
-      <BackLink />
+      <BackLink href={"/projects/" + projectId} label="Back to project" />
       <p className="kicker">Edit entry</p>
       <h1>Edit project</h1>
       <div className="card">
@@ -108,18 +159,20 @@ export function EditProjectForm({
           </div>
           <div className="field">
             <label htmlFor="elabels">Labels</label>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {labelNames(labels).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="tag tag-neutral chip-btn"
-                  onClick={() => setLabels(labelNames(labels).filter((item) => item !== name).join(", "))}
-                >
-                  {name} {"\u00d7"}
-                </button>
-              ))}
-            </div>
+            {labelNames(labels).length > 0 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {labelNames(labels).map((label) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="tag tag-neutral chip-btn"
+                    onClick={() => setLabels(labelNames(labels).filter((item) => item !== label).join(", "))}
+                  >
+                    {label} {"\u00d7"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <span style={{ display: "flex", gap: 6 }}>
               <input
                 id="elabels"

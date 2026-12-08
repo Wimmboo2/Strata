@@ -1,37 +1,47 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createClient } from "../lib/supabase-client";
 
-export function AuthStatus() {
-  const [label, setLabel] = useState<string | null>(null);
+export function AuthStatus({ initialLabel }: { initialLabel: string }) {
+  const [label, setLabel] = useState(initialLabel);
+  const [signingOut, setSigningOut] = useState(false);
+
   useEffect(() => {
-    async function load() {
-      const supabase = createClient();
-      const { data } = await supabase.auth.getUser();
-      const user = data.user;
-      if (!user) {
-        setLabel(null);
-        return;
+    setLabel(initialLabel);
+  }, [initialLabel]);
+
+  useEffect(() => {
+    function onProfileUpdated(event: Event) {
+      const detail = (event as CustomEvent<{ label?: string }>).detail;
+      if (detail?.label) {
+        setLabel(detail.label);
       }
-      const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-      const name = (profile?.display_name as string | null)?.trim();
-      setLabel(name || user.email || "Account");
     }
-    load();
+    window.addEventListener("strata-profile-updated", onProfileUpdated);
+    return () => {
+      window.removeEventListener("strata-profile-updated", onProfileUpdated);
+    };
   }, []);
-  if (!label) return null;
+
   return (
     <span className="nav-account">
       <span className="tag tag-neutral" title={label}>{label}</span>
       <button
+        type="button"
         className="btn btn-ghost"
+        disabled={signingOut}
         onClick={async () => {
-          const supabase = createClient();
-          await supabase.auth.signOut();
-          window.location.href = "/";
+          if (signingOut) return;
+          setSigningOut(true);
+          try {
+            const { createClient } = await import("../lib/supabase-client");
+            const supabase = createClient();
+            await supabase.auth.signOut();
+          } finally {
+            window.location.href = "/";
+          }
         }}
       >
-        Logout
+        {signingOut ? "Logging out" : "Logout"}
       </button>
     </span>
   );
